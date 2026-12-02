@@ -1,3 +1,4 @@
+import { resolveMediaUrl } from '@/utils/media';
 import {
   buildPropertyDimensionsPath,
   buildPropertyEditPath,
@@ -89,20 +90,21 @@ export const isEditable = (property) => property?.status !== 'withdrawn';
 
 /**
  * URL de la fotografía principal. Acepta las formas más probables del backend
- * (`primaryPhotoUrl`, `primaryPhoto.url` o `photos[]`). Devuelve null si no hay.
+ * (`primaryPhotoUrl`, `primaryPhoto.url` o `photos[]`), lista para usarse en `<img>`: las rutas
+ * relativas (/uploads/...) se sirven desde el servidor de la API. Devuelve null si no hay.
  * @param {object} property
  * @returns {string|null}
  */
 export function getPrimaryPhotoUrl(property) {
   if (!property) return null;
   if (typeof property.primaryPhotoUrl === 'string' && property.primaryPhotoUrl) {
-    return property.primaryPhotoUrl;
+    return resolveMediaUrl(property.primaryPhotoUrl);
   }
-  if (property.primaryPhoto?.url) return property.primaryPhoto.url;
+  if (property.primaryPhoto?.url) return resolveMediaUrl(property.primaryPhoto.url);
 
   const photos = Array.isArray(property.photos) ? property.photos : [];
   const primary = photos.find((photo) => photo?.isPrimary) ?? photos[0];
-  return primary?.url ?? null;
+  return resolveMediaUrl(primary?.url ?? null);
 }
 
 /**

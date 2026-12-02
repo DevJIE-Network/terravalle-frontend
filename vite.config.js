@@ -49,7 +49,9 @@ export default defineConfig({
               (url.pathname.startsWith('/uploads/') ||
                 url.hostname === 'picsum.photos' ||
                 url.hostname.endsWith('.picsum.photos') ||
-                url.hostname === 'fastly.picsum.photos'),
+                url.hostname === 'fastly.picsum.photos' ||
+                // Fotos de los datos de prueba (Houses Dataset en GitHub).
+                url.hostname === 'raw.githubusercontent.com'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'terravalle-fotos',
