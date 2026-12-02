@@ -59,6 +59,9 @@ describe('HU-024 · fotografía principal', () => {
       }),
     ).toBe('d.jpg');
     expect(getPrimaryPhotoUrl({ photos: [{ url: 'e.jpg' }] })).toBe('e.jpg');
+    expect(getPrimaryPhotoUrl({ primaryPhotoUrl: 'https://cdn.test/f.jpg' })).toBe(
+      'https://cdn.test/f.jpg',
+    );
   });
 
   it('devuelve null si no hay fotografía', () => {

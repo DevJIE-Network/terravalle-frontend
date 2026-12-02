@@ -14,10 +14,29 @@ describe('estimationService (HU-009)', () => {
     const post = vi.spyOn(client, 'post').mockResolvedValue({ data: body });
 
     await expect(requestEstimation('7')).resolves.toEqual(body);
-    expect(post).toHaveBeenCalledWith('/properties/7/estimations', null, {
-      timeout: ESTIMATION_TIMEOUT_MS,
-    });
+    expect(post).toHaveBeenCalledWith(
+      '/properties/7/estimations',
+      {},
+      {
+        timeout: ESTIMATION_TIMEOUT_MS,
+      },
+    );
     expect(ESTIMATION_TIMEOUT_MS).toBeGreaterThan(15000);
+  });
+
+  it('requestEstimation envía un cuerpo JSON válido (objeto vacío), no "null"', async () => {
+    const original = client.defaults.adapter;
+    let sent;
+    client.defaults.adapter = async (config) => {
+      sent = config;
+      return { data: {}, status: 201, statusText: 'Created', headers: {}, config };
+    };
+    try {
+      await requestEstimation('7');
+    } finally {
+      client.defaults.adapter = original;
+    }
+    expect(sent.data).toBe('{}');
   });
 
   it('getEstimations consulta el historial de la propiedad', async () => {
