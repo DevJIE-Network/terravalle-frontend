@@ -1,31 +1,21 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import {
-  createProperty,
-  uploadPropertyPhotos,
-} from '@/api/property.service';
-
+import { createProperty, uploadPropertyPhotos } from '@/api/property.service';
 import { PhotoUploader } from '@/components/property';
-
+import { Alert, Button, Input, PageHeader } from '@/components/ui';
+import { buildPropertyDimensionsPath, PROPERTY_TYPES, ROUTES } from '@/utils/constants';
+import { cn } from '@/utils/helpers';
 import {
-  Alert,
-  Button,
-  Input,
-  PageHeader,
-} from '@/components/ui';
-
-import {
-  buildPropertyDimensionsPath,
-  ROUTES,
-} from '@/utils/constants';
-
-const PROPERTY_TYPES = [
-  { id: 1, name: 'Terreno' },
-  { id: 2, name: 'Casa' },
-  { id: 3, name: 'Departamento' },
-  { id: 4, name: 'Otro' },
-];
+  DESCRIPTION_MAX,
+  DESCRIPTION_MIN,
+  descriptionError,
+  formatPricePreview,
+  parsePriceInput,
+  priceError,
+  propertyTypeError,
+  titleError,
+} from '@/utils/propertyRules';
 
 const INITIAL_FORM = {
   title: '',
@@ -34,217 +24,285 @@ const INITIAL_FORM = {
   publicationPrice: '',
 };
 
+/** Pasos del registro. Cada uno valida solo sus campos antes de avanzar. */
+const STEPS = [
+  {
+    id: 'basics',
+    title: 'Tipo y título',
+    description: '¿Qué vas a publicar y cómo lo verán los compradores en el catálogo?',
+    fields: ['propertyTypeId', 'title'],
+  },
+  {
+    id: 'details',
+    title: 'Descripción y precio',
+    description: 'Cuenta lo que hace especial al inmueble. El precio lo puedes definir después.',
+    fields: ['description', 'publicationPrice'],
+  },
+  {
+    id: 'photos',
+    title: 'Fotografías',
+    description: 'La primera foto será la portada en el catálogo. Puedes agregarlas después.',
+    fields: [],
+  },
+];
+
+const TYPE_HINTS = {
+  Terreno: 'Lote o predio sin construir',
+  Casa: 'Vivienda independiente',
+  Departamento: 'Unidad en edificio o condominio',
+  Otro: 'Local, bodega u otro uso',
+};
+
+const FIELD_CLASSES =
+  'text-ink w-full rounded-xl border bg-white px-4 py-3 text-base shadow-xs transition focus:ring-4 focus:outline-none disabled:cursor-not-allowed disabled:bg-stone-100';
+
+function fieldTone(error) {
+  return error
+    ? 'border-red-500 focus:ring-red-100'
+    : 'focus:border-primary-500 focus:ring-primary-100 border-stone-300 hover:border-stone-400';
+}
+
+/** Reglas de validación por campo (los mismos mensajes que devuelve el backend). */
+function validateField(name, form) {
+  if (name === 'title') return titleError(form.title);
+  if (name === 'propertyTypeId') return propertyTypeError(form.propertyTypeId, PROPERTY_TYPES);
+  if (name === 'description') return descriptionError(form.description);
+  if (name === 'publicationPrice') return priceError(form.publicationPrice);
+  return '';
+}
+
+function validateFields(fields, form) {
+  const errors = {};
+  for (const field of fields) {
+    const message = validateField(field, form);
+    if (message) errors[field] = message;
+  }
+  return errors;
+}
+
+/** Indicador de los tres pasos del registro. */
+function StepIndicator({ current }) {
+  return (
+    <ol className="flex items-center gap-2" aria-label="Pasos del registro">
+      {STEPS.map((step, index) => {
+        const done = index < current;
+        const active = index === current;
+        return (
+          <li
+            key={step.id}
+            aria-current={active ? 'step' : undefined}
+            className="flex min-w-0 flex-1 items-center gap-2"
+          >
+            <span
+              className={cn(
+                'font-display flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                active && 'bg-primary-600 text-white',
+                done && 'bg-primary-100 text-primary-800',
+                !active && !done && 'border border-stone-300 text-stone-500',
+              )}
+            >
+              {done ? '✓' : index + 1}
+            </span>
+            <span
+              className={cn(
+                'truncate text-sm',
+                active ? 'text-ink font-semibold' : 'text-ink-muted hidden sm:inline',
+              )}
+            >
+              {step.title}
+            </span>
+            {index < STEPS.length - 1 && (
+              <span aria-hidden="true" className="h-px flex-1 bg-stone-300" />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Tipo de inmueble como tarjetas seleccionables. */
+function TypePicker({ value, error, disabled, onChange }) {
+  const errorId = useId();
+  return (
+    <fieldset aria-describedby={error ? errorId : undefined}>
+      <legend className="text-ink mb-2 text-sm font-medium">Tipo de propiedad</legend>
+      <div className="grid grid-cols-2 gap-3">
+        {PROPERTY_TYPES.map((type) => {
+          const checked = String(type.id) === value;
+          return (
+            <label
+              key={type.id}
+              className={cn(
+                'flex cursor-pointer flex-col gap-0.5 rounded-xl border bg-white px-4 py-3 transition',
+                checked
+                  ? 'border-primary-600 ring-primary-600/20 ring-2'
+                  : 'border-stone-300 hover:border-stone-400',
+                disabled && 'cursor-not-allowed opacity-60',
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="propertyTypeId"
+                  value={String(type.id)}
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={onChange}
+                  className="accent-primary-600 size-4"
+                />
+                <span className="font-display text-ink font-semibold">{type.name}</span>
+              </span>
+              <span className="text-ink-muted pl-6 text-xs">{TYPE_HINTS[type.name]}</span>
+            </label>
+          );
+        })}
+      </div>
+      {error && (
+        <p id={errorId} role="alert" className="mt-2 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * Registro de una propiedad en tres pasos cortos (tipo y título → descripción y precio →
+ * fotografías). Al guardar se crea como borrador y se continúa con sus dimensiones.
+ */
 export default function CreatePropertyPage() {
   const navigate = useNavigate();
 
+  const [step, setStep] = useState(0);
   const [form, setForm] = useState(INITIAL_FORM);
   const [photos, setPhotos] = useState([]);
-
   const [errors, setErrors] = useState({});
-  const [generalError, setGeneralError] =
-    useState('');
+  const [generalError, setGeneralError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  // Si la propiedad ya se creó pero las fotos fallaron, no se vuelve a crear al reintentar.
+  const [createdId, setCreatedId] = useState(null);
+  const [photoError, setPhotoError] = useState('');
 
-  const [isSubmitting, setIsSubmitting] =
-    useState(false);
-
-  const [uploadProgress, setUploadProgress] =
-    useState(0);
+  const current = STEPS[step];
+  const isLastStep = step === STEPS.length - 1;
 
   function handleChange(event) {
     const { name, value } = event.target;
-
-    setForm((current) => ({
-      ...current,
-      [name]: value,
-    }));
-
-    setErrors((current) => ({
-      ...current,
-      [name]: '',
-    }));
+    setForm((previous) => ({ ...previous, [name]: value }));
+    setErrors((previous) => ({ ...previous, [name]: '' }));
   }
 
-  function validate() {
-    const nextErrors = {};
-
-    const title = form.title.trim();
-
-    if (!title) {
-      nextErrors.title =
-        'El título es obligatorio.';
-    } else if (title.length < 3) {
-      nextErrors.title =
-        'El título debe tener al menos 3 caracteres.';
-    } else if (title.length > 150) {
-      nextErrors.title =
-        'El título no puede superar los 150 caracteres.';
+  function goNext() {
+    const stepErrors = validateFields(current.fields, form);
+    if (Object.keys(stepErrors).length > 0) {
+      setErrors((previous) => ({ ...previous, ...stepErrors }));
+      return;
     }
+    setStep((index) => Math.min(index + 1, STEPS.length - 1));
+  }
 
-    if (!form.propertyTypeId) {
-      nextErrors.propertyTypeId =
-        'Selecciona un tipo de propiedad.';
-    }
-
-    if (
-      form.description.trim().length >
-      3000
-    ) {
-      nextErrors.description =
-        'La descripción no puede superar los 3000 caracteres.';
-    }
-
-    if (form.publicationPrice !== '') {
-      const price = Number(
-        form.publicationPrice,
-      );
-
-      if (Number.isNaN(price)) {
-        nextErrors.publicationPrice =
-          'Ingresa un precio válido.';
-      } else if (price < 0) {
-        nextErrors.publicationPrice =
-          'El precio no puede ser negativo.';
-      }
-    }
-
-    setErrors(nextErrors);
-
-    return (
-      Object.keys(nextErrors).length === 0
-    );
+  /** Lleva al primer paso que tenga un campo con error. */
+  function showFirstStepWithErrors(fieldErrors) {
+    const index = STEPS.findIndex((item) => item.fields.some((field) => fieldErrors[field]));
+    if (index >= 0) setStep(index);
   }
 
   function releasePhotoPreviews() {
     photos.forEach((photo) => {
-      if (photo.previewUrl) {
-        URL.revokeObjectURL(
-          photo.previewUrl,
-        );
-      }
+      if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl);
     });
+  }
+
+  function goToDimensions(propertyId, message) {
+    releasePhotoPreviews();
+    void navigate(buildPropertyDimensionsPath(propertyId), {
+      replace: true,
+      state: { message },
+    });
+  }
+
+  /** Sube las fotos de una propiedad ya creada; si fallan, explica el motivo y deja reintentar. */
+  async function uploadPhotosFor(propertyId) {
+    try {
+      if (photos.length > 0) await uploadPropertyPhotos(propertyId, photos, setUploadProgress);
+      goToDimensions(
+        propertyId,
+        'Propiedad registrada correctamente. Ahora captura sus dimensiones y características.',
+      );
+    } catch (error) {
+      setUploadProgress(0);
+      setPhotoError(
+        `Tu propiedad ya se guardó como borrador, pero las fotos no se subieron: ${error.message} Cambia o quita la foto indicada y vuelve a intentarlo, o continúa sin fotos.`,
+      );
+    }
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
-
-    if (isSubmitting) {
+    if (!isLastStep) {
+      goNext();
       return;
     }
+    if (isSubmitting) return;
 
     setGeneralError('');
+    setPhotoError('');
     setUploadProgress(0);
 
-    if (!validate()) {
-      return;
-    }
-
     setIsSubmitting(true);
-
     try {
-      /*
-       * PASO 1
-       * Crear la propiedad.
-       */
+      if (createdId) {
+        await uploadPhotosFor(createdId);
+        return;
+      }
+
+      const allErrors = validateFields(
+        STEPS.flatMap((item) => item.fields),
+        form,
+      );
+      if (Object.keys(allErrors).length > 0) {
+        setErrors(allErrors);
+        showFirstStepWithErrors(allErrors);
+        return;
+      }
+
       const payload = {
         title: form.title.trim(),
-
-        propertyTypeId: Number(
-          form.propertyTypeId,
-        ),
-
-        description:
-          form.description.trim(),
+        propertyTypeId: Number(form.propertyTypeId),
+        description: form.description.trim(),
       };
+      const price = parsePriceInput(form.publicationPrice);
+      if (price !== null) payload.publicationPrice = price;
 
-      if (
-        form.publicationPrice !== ''
-      ) {
-        payload.publicationPrice =
-          Number(
-            form.publicationPrice,
-          );
-      }
-
-      const response =
-        await createProperty(payload);
-
-      const propertyId =
-        response.property?.id;
-
-      if (!propertyId) {
-        throw new Error(
-          'La propiedad fue creada, pero no se recibió su identificador.',
-        );
-      }
-
-      /*
-       * PASO 2
-       * Subir fotografías si existen.
-       */
-      if (photos.length > 0) {
-        await uploadPropertyPhotos(
-          propertyId,
-          photos,
-          setUploadProgress,
-        );
-      }
-
-      /*
-       * Liberamos las URLs temporales
-       * utilizadas para las vistas previas.
-       */
-      releasePhotoPreviews();
-
-      /*
-       * PASO 3
-       * Continuar con las dimensiones (HU-021).
-       */
-      void navigate(
-        buildPropertyDimensionsPath(
-          propertyId,
-        ),
-        {
-          replace: true,
-
-          state: {
-            message:
-              'Propiedad registrada correctamente. Ahora captura sus dimensiones y características.',
-          },
-        },
-      );
-    } catch (error) {
-      /*
-       * Errores de validación enviados
-       * por el backend.
-       */
-      if (
-        error.status === 400 &&
-        Array.isArray(
-          error.details,
-        )
-      ) {
-        const backendErrors = {};
-
-        for (
-          const item of error.details
-        ) {
-          if (item.field) {
-            backendErrors[
-              item.field
-            ] = item.message;
-          }
+      let propertyId;
+      try {
+        const response = await createProperty(payload);
+        propertyId = response.property?.id;
+        if (!propertyId) {
+          throw new Error('La propiedad fue creada, pero no se recibió su identificador.');
         }
-
-        setErrors((current) => ({
-          ...current,
-          ...backendErrors,
-        }));
+      } catch (error) {
+        const items = error.fieldErrors?.length
+          ? error.fieldErrors
+          : Array.isArray(error.details)
+            ? error.details
+            : [];
+        const backendErrors = {};
+        for (const item of items) {
+          if (item.field) backendErrors[item.field] = item.message;
+        }
+        if (Object.keys(backendErrors).length > 0) {
+          setErrors((previous) => ({ ...previous, ...backendErrors }));
+          showFirstStepWithErrors(backendErrors);
+        }
+        setGeneralError(error.message || 'No fue posible registrar la propiedad.');
+        return;
       }
 
-      setGeneralError(
-        error.message ||
-          'No fue posible registrar la propiedad.',
-      );
+      setCreatedId(propertyId);
+      await uploadPhotosFor(propertyId);
     } finally {
       setIsSubmitting(false);
     }
@@ -253,18 +311,13 @@ export default function CreatePropertyPage() {
   return (
     <section className="mx-auto w-full max-w-3xl">
       <PageHeader
-        title="Registrar propiedad"
-        description="Agrega los datos generales y las fotografías de tu propiedad. Podrás completar el resto de la información posteriormente."
+        title="Publicar propiedad"
+        description="Empieza con lo básico. Se guarda como borrador y después completas medidas, servicios y ubicación."
       />
 
       {generalError && (
         <div className="mb-6">
-          <Alert
-            variant="error"
-            onClose={() =>
-              setGeneralError('')
-            }
-          >
+          <Alert variant="error" onClose={() => setGeneralError('')}>
             {generalError}
           </Alert>
         </div>
@@ -272,262 +325,161 @@ export default function CreatePropertyPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-8 rounded-2xl bg-white p-6 shadow-sm"
         noValidate
+        className="flex flex-col gap-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-8"
       >
-        {/* ========================= */}
-        {/* DATOS GENERALES */}
-        {/* ========================= */}
+        <StepIndicator current={step} />
 
-        <section className="space-y-6">
-          <div>
-            <h2 className="text-lg font-semibold">
-              Datos generales
-            </h2>
-
-            <p className="mt-1 text-sm text-gray-600">
-              Ingresa la información
-              principal de la propiedad.
-            </p>
-          </div>
-
-          <Input
-            id="title"
-            name="title"
-            label="Título de la publicación"
-            value={form.title}
-            onChange={handleChange}
-            error={errors.title}
-            placeholder="Ej. Casa en venta en Tepeji"
-            disabled={
-              isSubmitting
-            }
-          />
-
-          {/* Tipo de propiedad */}
-          <div>
-            <label
-              htmlFor="propertyTypeId"
-              className="mb-2 block text-sm font-medium"
-            >
-              Tipo de propiedad
-            </label>
-
-            <select
-              id="propertyTypeId"
-              name="propertyTypeId"
-              value={
-                form.propertyTypeId
-              }
-              onChange={
-                handleChange
-              }
-              disabled={
-                isSubmitting
-              }
-              aria-invalid={Boolean(
-                errors.propertyTypeId,
-              )}
-              className={`w-full rounded-lg border px-3 py-2 outline-none transition focus:ring-2 ${
-                errors.propertyTypeId
-                  ? 'border-red-500 focus:ring-red-200'
-                  : 'border-gray-300 focus:ring-green-200'
-              }`}
-            >
-              <option value="">
-                Selecciona una opción
-              </option>
-
-              {PROPERTY_TYPES.map(
-                (type) => (
-                  <option
-                    key={type.id}
-                    value={type.id}
-                  >
-                    {type.name}
-                  </option>
-                ),
-              )}
-            </select>
-
-            {errors.propertyTypeId && (
-              <p className="mt-1 text-sm text-red-600">
-                {
-                  errors.propertyTypeId
-                }
-              </p>
-            )}
-          </div>
-
-          {/* Descripción */}
-          <div>
-            <label
-              htmlFor="description"
-              className="mb-2 block text-sm font-medium"
-            >
-              Descripción
-            </label>
-
-            <textarea
-              id="description"
-              name="description"
-              value={
-                form.description
-              }
-              onChange={
-                handleChange
-              }
-              disabled={
-                isSubmitting
-              }
-              rows={5}
-              maxLength={3000}
-              placeholder="Describe brevemente la propiedad..."
-              className={`w-full resize-y rounded-lg border px-3 py-2 outline-none transition focus:ring-2 ${
-                errors.description
-                  ? 'border-red-500 focus:ring-red-200'
-                  : 'border-gray-300 focus:ring-green-200'
-              }`}
-            />
-
-            <div className="mt-1 flex justify-between gap-4">
-              {errors.description ? (
-                <p className="text-sm text-red-600">
-                  {
-                    errors.description
-                  }
-                </p>
-              ) : (
-                <span />
-              )}
-
-              <p className="text-xs text-gray-500">
-                {
-                  form.description
-                    .length
-                }
-                /3000
-              </p>
-            </div>
-          </div>
-
-          {/* Precio */}
-          <Input
-            id="publicationPrice"
-            name="publicationPrice"
-            type="number"
-            min="0"
-            step="0.01"
-            label="Precio de publicación"
-            value={
-              form.publicationPrice
-            }
-            onChange={
-              handleChange
-            }
-            error={
-              errors.publicationPrice
-            }
-            hint="Puedes dejarlo vacío y definirlo después."
-            placeholder="Ej. 1450000"
-            disabled={
-              isSubmitting
-            }
-          />
-        </section>
-
-        <hr className="border-gray-200" />
-
-        {/* ========================= */}
-        {/* FOTOGRAFÍAS */}
-        {/* ========================= */}
-
-        <PhotoUploader
-          photos={photos}
-          setPhotos={setPhotos}
-          disabled={
-            isSubmitting
-          }
-        />
-
-        {/* ========================= */}
-        {/* PROGRESO DE CARGA */}
-        {/* ========================= */}
-
-        {isSubmitting &&
-          photos.length > 0 &&
-          uploadProgress > 0 && (
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>
-                  Subiendo
-                  fotografías...
-                </span>
-
-                <span>
-                  {uploadProgress}%
-                </span>
-              </div>
-
-              <div className="h-2 overflow-hidden rounded-full bg-gray-200">
-                <div
-                  className="h-full bg-green-700 transition-all duration-300"
-                  style={{
-                    width: `${uploadProgress}%`,
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
-        {/* ========================= */}
-        {/* INFORMACIÓN BORRADOR */}
-        {/* ========================= */}
-
-        <div className="rounded-xl bg-gray-50 p-4">
-          <p className="text-sm text-gray-600">
-            La propiedad se guardará
-            inicialmente como borrador.
-            Después podrás completar sus
-            dimensiones, servicios y
-            ubicación antes de
-            publicarla.
-          </p>
+        <div>
+          <h2 className="text-ink text-xl">{current.title}</h2>
+          <p className="text-ink-muted mt-1 text-sm">{current.description}</p>
         </div>
 
-        {/* ========================= */}
-        {/* BOTONES */}
-        {/* ========================= */}
+        {current.id === 'basics' && (
+          <div className="flex flex-col gap-5">
+            <TypePicker
+              value={form.propertyTypeId}
+              error={errors.propertyTypeId}
+              disabled={isSubmitting}
+              onChange={handleChange}
+            />
+            <Input
+              id="title"
+              name="title"
+              label="Título de la publicación"
+              value={form.title}
+              onChange={handleChange}
+              error={errors.title}
+              placeholder="Ej. Casa con jardín en Fluvial Vallarta"
+              disabled={isSubmitting}
+            />
+          </div>
+        )}
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+        {current.id === 'details' && (
+          <div className="flex flex-col gap-5">
+            <div>
+              <label htmlFor="description" className="text-ink mb-1.5 block text-sm font-medium">
+                Descripción
+              </label>
+              <textarea
+                id="description"
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                disabled={isSubmitting}
+                rows={4}
+                maxLength={DESCRIPTION_MAX}
+                aria-invalid={Boolean(errors.description)}
+                placeholder="Distribución, acabados, vista, qué hay cerca..."
+                className={cn(FIELD_CLASSES, 'resize-y', fieldTone(errors.description))}
+              />
+              <div className="mt-1 flex justify-between gap-4">
+                {errors.description ? (
+                  <p role="alert" className="text-sm text-red-600">
+                    {errors.description}
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <p className="text-ink-muted shrink-0 text-xs">
+                  {form.description.trim().length > 0 &&
+                  form.description.trim().length < DESCRIPTION_MIN
+                    ? `Mínimo ${DESCRIPTION_MIN} · `
+                    : ''}
+                  {form.description.length}/{DESCRIPTION_MAX}
+                </p>
+              </div>
+            </div>
+            <Input
+              id="publicationPrice"
+              name="publicationPrice"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              label="Precio de publicación (MXN)"
+              value={form.publicationPrice}
+              onChange={handleChange}
+              error={errors.publicationPrice}
+              hint={
+                formatPricePreview(form.publicationPrice)
+                  ? `Se publicará como ${formatPricePreview(form.publicationPrice)}.`
+                  : 'Opcional. Puedes escribirlo con o sin comas; después lo comparas con la estimación.'
+              }
+              placeholder="Ej. 4,500,000"
+              disabled={isSubmitting}
+            />
+          </div>
+        )}
+
+        {current.id === 'photos' && (
+          <div className="flex flex-col gap-4">
+            {photoError && (
+              <Alert variant="error" title="Las fotos no se subieron">
+                <p>{photoError}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3"
+                  disabled={isSubmitting}
+                  onClick={() =>
+                    goToDimensions(
+                      createdId,
+                      'Propiedad registrada sin fotos. Puedes agregarlas después desde Mis propiedades.',
+                    )
+                  }
+                >
+                  Continuar sin fotos
+                </Button>
+              </Alert>
+            )}
+            <PhotoUploader photos={photos} setPhotos={setPhotos} disabled={isSubmitting} />
+
+            {isSubmitting && photos.length > 0 && uploadProgress > 0 && (
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Subiendo fotografías...</span>
+                  <span>{uploadProgress}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-stone-200">
+                  <div
+                    className="bg-primary-600 h-full transition-all duration-300"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-col-reverse gap-3 border-t border-stone-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <Button
             type="button"
-            variant="secondary"
-            disabled={
-              isSubmitting
-            }
-            onClick={() => {
-              void navigate(
-                ROUTES.MY_PROPERTIES,
-              );
-            }}
+            variant="ghost"
+            disabled={isSubmitting}
+            onClick={() => void navigate(ROUTES.MY_PROPERTIES)}
           >
             Cancelar
           </Button>
-
-          <Button
-            type="submit"
-            loading={
-              isSubmitting
-            }
-            disabled={
-              isSubmitting
-            }
-          >
-            {isSubmitting
-              ? 'Guardando...'
-              : 'Guardar propiedad'}
-          </Button>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            {step > 0 && !createdId && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isSubmitting}
+                onClick={() => setStep((index) => index - 1)}
+              >
+                Atrás
+              </Button>
+            )}
+            {isLastStep ? (
+              <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
+                {isSubmitting ? 'Guardando...' : createdId ? 'Subir fotos' : 'Guardar propiedad'}
+              </Button>
+            ) : (
+              <Button type="submit">Siguiente</Button>
+            )}
+          </div>
         </div>
       </form>
     </section>
