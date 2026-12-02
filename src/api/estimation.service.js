@@ -18,9 +18,14 @@ export const ESTIMATION_TIMEOUT_MS = 30000;
  * @returns {Promise<{ message: string, estimation: object, publicationPrice: number|null, note: string }>}
  */
 export async function requestEstimation(propertyId) {
-  const { data } = await client.post(`/properties/${propertyId}/estimations`, null, {
-    timeout: ESTIMATION_TIMEOUT_MS,
-  });
+  // Cuerpo vacío como objeto: con `null`, Axios envía el texto "null" y la API lo rechaza (400).
+  const { data } = await client.post(
+    `/properties/${propertyId}/estimations`,
+    {},
+    {
+      timeout: ESTIMATION_TIMEOUT_MS,
+    },
+  );
   return data;
 }
 
