@@ -24,16 +24,20 @@ function renderPage() {
 }
 
 const title = () => screen.getByLabelText('Título de la publicación');
-const type = () => screen.getByLabelText('Tipo de propiedad');
+const houseType = () => screen.getByRole('radio', { name: /Casa/ });
 const description = () => screen.getByLabelText('Descripción');
-const price = () => screen.getByLabelText('Precio de publicación');
+const price = () => screen.getByLabelText('Precio de publicación (MXN)');
+const next = () => screen.getByRole('button', { name: 'Siguiente' });
 const save = () => screen.getByRole('button', { name: 'Guardar propiedad' });
 
+/** Llena los dos primeros pasos y deja el asistente en «Fotografías». */
 async function fillValid(user, { withPrice = true } = {}) {
+  await user.click(houseType());
   await user.type(title(), '  Casa en Tepeji  ');
-  await user.selectOptions(type(), '2');
+  await user.click(next());
   await user.type(description(), 'Casa de dos plantas.');
   if (withPrice) await user.type(price(), '1450000');
+  await user.click(next());
 }
 
 function addPhoto(container, name = 'fachada.jpg') {
@@ -49,16 +53,30 @@ beforeEach(() => {
 });
 
 describe('HU-020 · Registrar propiedad', () => {
-  it('pide título y tipo sin llamar al backend', async () => {
+  it('pide título y tipo antes de avanzar, sin llamar al backend', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(save());
+    await user.click(next());
 
     expect(screen.getByText('El título es obligatorio.')).toBeInTheDocument();
     expect(screen.getByText('Selecciona un tipo de propiedad.')).toBeInTheDocument();
-    expect(type()).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('heading', { name: 'Tipo y título' })).toBeInTheDocument();
     expect(propertyService.createProperty).not.toHaveBeenCalled();
+  });
+
+  it('avanza y regresa entre pasos conservando lo capturado', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(houseType());
+    await user.type(title(), 'Casa en Tepeji');
+    await user.click(next());
+    expect(screen.getByRole('heading', { name: 'Descripción y precio' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(title()).toHaveValue('Casa en Tepeji');
+    expect(houseType()).toBeChecked();
   });
 
   it.each([
@@ -68,8 +86,9 @@ describe('HU-020 · Registrar propiedad', () => {
     const user = userEvent.setup();
     renderPage();
 
+    await user.click(houseType());
     fireEvent.change(title(), { target: { value } });
-    await user.click(save());
+    await user.click(next());
 
     expect(screen.getByText(message)).toBeInTheDocument();
   });
@@ -78,9 +97,12 @@ describe('HU-020 · Registrar propiedad', () => {
     const user = userEvent.setup();
     renderPage();
 
+    await user.click(houseType());
+    await user.type(title(), 'Casa en Tepeji');
+    await user.click(next());
     fireEvent.change(description(), { target: { value: 'd'.repeat(3001) } });
     fireEvent.change(price(), { target: { value: '-5' } });
-    await user.click(save());
+    await user.click(next());
 
     expect(
       screen.getByText('La descripción no puede superar los 3000 caracteres.'),
@@ -93,7 +115,7 @@ describe('HU-020 · Registrar propiedad', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(save());
+    await user.click(next());
     await user.type(title(), 'Casa');
 
     expect(screen.queryByText('El título es obligatorio.')).not.toBeInTheDocument();
@@ -188,7 +210,9 @@ describe('HU-020 · Registrar propiedad', () => {
     await fillValid(user);
     await user.click(save());
 
+    // Regresa al paso donde está el campo con error.
     expect(await screen.findByText('Ya tienes una propiedad con ese título.')).toBeInTheDocument();
+    expect(title()).toBeInTheDocument();
     expect(screen.getByText('Los datos enviados no son válidos.')).toBeInTheDocument();
   });
 

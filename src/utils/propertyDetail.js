@@ -85,6 +85,30 @@ export function constructionRows(construction) {
     .map(([label, value]) => ({ label, value }));
 }
 
+/**
+ * Datos clave para el encabezado de la ficha, solo los que existen.
+ * @returns {Array<{ label: string, value: string }>}
+ */
+export function keyFacts(property) {
+  const land = property?.dimensions ?? {};
+  const built = property?.construction ?? {};
+  const count = (value, one, many) =>
+    isPresent(value)
+      ? { value: numberFormat.format(Number(value)), label: Number(value) === 1 ? one : many }
+      : null;
+  const area = (value, label) =>
+    isPresent(value) && Number.isFinite(Number(value))
+      ? { value: formatSquareMeters(value), label }
+      : null;
+  return [
+    area(land.landArea, 'de terreno'),
+    area(built.builtArea, 'construidos'),
+    count(built.bedrooms, 'recámara', 'recámaras'),
+    count(built.bathrooms, 'baño', 'baños'),
+    count(built.parkingSpaces, 'estacionamiento', 'estacionamientos'),
+  ].filter(Boolean);
+}
+
 /** Fotos con URL utilizable, la principal primero. */
 export function galleryPhotos(photos) {
   return (photos ?? [])

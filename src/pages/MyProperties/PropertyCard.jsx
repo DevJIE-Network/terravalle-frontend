@@ -5,6 +5,7 @@ import {
   buildPropertyEditPath,
   buildPropertyEstimationPath,
   buildPropertyLocationPath,
+  buildPropertyPreviewPath,
   buildPropertyServicesPath,
 } from '@/utils/constants';
 import { cn, formatPrice } from '@/utils/helpers';
@@ -141,6 +142,9 @@ export default function PropertyCard({ property, onAction }) {
               </Link>
               <Link to={buildPropertyEstimationPath(property.id)} className={LINK_CLASS}>
                 Estimación
+              </Link>
+              <Link to={buildPropertyPreviewPath(property.id)} className={LINK_CLASS}>
+                Vista previa
               </Link>
             </nav>
           </>

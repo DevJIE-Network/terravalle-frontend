@@ -31,7 +31,7 @@ describe('HU-026 · rutas públicas reales', () => {
       notes: {},
     });
     render(<App />);
-    await user.click(screen.getByRole('link', { name: 'Ver catálogo' }));
+    await user.click(screen.getByRole('link', { name: 'Ver todo el catálogo' }));
     const propertyLink = await screen.findByRole('link', {
       name: 'Ver propiedad: Terreno en Tula',
     });

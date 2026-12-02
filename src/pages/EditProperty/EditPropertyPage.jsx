@@ -22,6 +22,7 @@ import {
   validateEditForm,
 } from '@/utils/propertyEdit';
 import StatusBadge from '@/pages/MyProperties/StatusBadge';
+import PublishSteps from '@/components/property/PublishSteps';
 
 const EDITABLE_FIELDS = ['title', 'propertyTypeId', 'description', 'publicationPrice'];
 
@@ -218,6 +219,8 @@ export default function EditPropertyPage() {
           </Button>
         }
       />
+
+      <PublishSteps current="general" propertyId={id} />
 
       {view === 'loading' && <Loader label="Cargando la propiedad..." className="py-16" />}
 
