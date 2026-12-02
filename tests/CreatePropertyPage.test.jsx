@@ -229,6 +229,81 @@ describe('HU-020 · Registrar propiedad', () => {
     expect(screen.queryByText('No fue posible registrar la propiedad.')).not.toBeInTheDocument();
   });
 
+  it('acepta el precio con comas y signo de pesos y muestra cómo quedará', async () => {
+    const user = userEvent.setup();
+    propertyService.createProperty.mockResolvedValue({ property: { id: '7' } });
+    renderPage();
+
+    await user.click(houseType());
+    await user.type(title(), 'Casa Moderna');
+    await user.click(next());
+    await user.type(price(), '$4,500,000');
+    expect(screen.getByText(/Se publicará como/)).toHaveTextContent('4,500,000');
+    await user.click(next());
+    await user.click(save());
+
+    expect(propertyService.createProperty.mock.calls[0][0].publicationPrice).toBe(4500000);
+  });
+
+  it('marca en su campo los errores que manda el backend en «errors»', async () => {
+    const user = userEvent.setup();
+    propertyService.createProperty.mockRejectedValue(
+      Object.assign(
+        new Error('Los datos de la propiedad no son válidos. Revisa los campos marcados.'),
+        {
+          status: 400,
+          fieldErrors: [{ field: 'publicationPrice', message: 'El precio debe ser mayor a 0.' }],
+        },
+      ),
+    );
+    renderPage();
+
+    await fillValid(user);
+    await user.click(save());
+
+    expect(await screen.findByText('El precio debe ser mayor a 0.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Descripción y precio' })).toBeInTheDocument();
+    expect(screen.getByText(/Revisa los campos marcados/)).toBeInTheDocument();
+  });
+
+  it('si las fotos fallan, no duplica la propiedad: explica el motivo y deja reintentar o continuar', async () => {
+    const user = userEvent.setup();
+    propertyService.createProperty.mockResolvedValue({ property: { id: '9' } });
+    propertyService.uploadPropertyPhotos
+      .mockRejectedValueOnce(new Error('Una de las fotos pesa más de 5 MB.'))
+      .mockResolvedValueOnce({});
+    const { container } = renderPage();
+
+    await fillValid(user);
+    addPhoto(container);
+    await user.click(save());
+
+    expect(await screen.findByText(/ya se guardó como borrador/)).toHaveTextContent(
+      'Una de las fotos pesa más de 5 MB.',
+    );
+    expect(screen.queryByRole('button', { name: 'Atrás' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Subir fotos' }));
+    expect(await screen.findByText('Dimensiones')).toBeInTheDocument();
+    expect(propertyService.createProperty).toHaveBeenCalledTimes(1);
+    expect(propertyService.uploadPropertyPhotos).toHaveBeenCalledTimes(2);
+  });
+
+  it('«Continuar sin fotos» lleva a dimensiones con la propiedad ya creada', async () => {
+    const user = userEvent.setup();
+    propertyService.createProperty.mockResolvedValue({ property: { id: '9' } });
+    propertyService.uploadPropertyPhotos.mockRejectedValue(new Error('Error de red.'));
+    const { container, router } = renderPage();
+
+    await fillValid(user);
+    addPhoto(container);
+    await user.click(save());
+    await user.click(await screen.findByRole('button', { name: 'Continuar sin fotos' }));
+
+    expect(await screen.findByText('Dimensiones')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(buildPropertyDimensionsPath('9'));
+  });
+
   it('cancelar regresa a Mis propiedades', async () => {
     const user = userEvent.setup();
     renderPage();

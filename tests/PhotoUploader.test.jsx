@@ -68,8 +68,23 @@ describe('HU-020 · Selección de fotografías', () => {
     ]);
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'plano.pdf: formato no permitido. enorme.jpg: supera el límite de 5 MB.',
+      'plano.pdf: no es una imagen JPG, PNG o WebP. enorme.jpg: pesa 6.0 MB y el máximo es 5 MB.',
     );
+    expect(screen.getByTestId('count')).toHaveTextContent('1');
+  });
+
+  it('explica cómo convertir una foto HEIC del iPhone y evita duplicados', () => {
+    const { container } = render(<Harness />);
+
+    select(container, [
+      image('IMG_0001.HEIC', { type: 'image/heic' }),
+      image('patio.jpg'),
+      image('patio.jpg'),
+    ]);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/IMG_0001\.HEIC: es una foto HEIC del iPhone/);
+    expect(alert).toHaveTextContent('patio.jpg: ya está en la lista.');
     expect(screen.getByTestId('count')).toHaveTextContent('1');
   });
 

@@ -1,14 +1,19 @@
 import { PROPERTY_TYPES } from './constants';
+import {
+  descriptionError,
+  parsePriceInput,
+  priceError,
+  propertyTypeError,
+  titleError,
+} from './propertyRules';
 
 /**
- * Lógica pura de la edición de datos generales de una propiedad (HU-024, reglas de HU-008):
- * título de 3 a 150 caracteres, descripción de hasta 3000, precio ≥ 0 con máximo 2 decimales
- * y tipo de propiedad existente. Descripción y precio pueden quitarse dejándolos vacíos.
+ * Lógica pura de la edición de datos generales de una propiedad (HU-024, reglas de HU-008).
+ * Las reglas de cada campo están en `propertyRules.js` (las mismas que en el alta).
+ * Descripción y precio pueden quitarse dejándolos vacíos.
  */
 
-export const TITLE_MIN = 3;
-export const TITLE_MAX = 150;
-export const DESCRIPTION_MAX = 3000;
+export { DESCRIPTION_MAX, TITLE_MAX, TITLE_MIN } from './propertyRules';
 
 export const EMPTY_EDIT_FORM = {
   title: '',
@@ -16,8 +21,6 @@ export const EMPTY_EDIT_FORM = {
   description: '',
   publicationPrice: '',
 };
-
-const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/;
 
 /** Convierte la propiedad del backend en valores de formulario (texto). */
 export function formFromProperty(property) {
@@ -33,43 +36,22 @@ export function formFromProperty(property) {
 
 /** @returns {Record<string, string>} errores por campo ({} si todo es válido) */
 export function validateEditForm(form) {
-  const errors = {};
-  const title = form.title.trim();
-
-  if (!title) errors.title = 'El título es obligatorio.';
-  else if (title.length < TITLE_MIN) {
-    errors.title = `El título debe tener al menos ${TITLE_MIN} caracteres.`;
-  } else if (title.length > TITLE_MAX) {
-    errors.title = `El título no puede superar los ${TITLE_MAX} caracteres.`;
-  }
-
-  if (!PROPERTY_TYPES.some((type) => String(type.id) === String(form.propertyTypeId))) {
-    errors.propertyTypeId = 'Selecciona un tipo de propiedad.';
-  }
-
-  if (form.description.trim().length > DESCRIPTION_MAX) {
-    errors.description = `La descripción no puede superar los ${DESCRIPTION_MAX} caracteres.`;
-  }
-
-  const price = form.publicationPrice.trim();
-  if (price !== '') {
-    if (price.startsWith('-')) errors.publicationPrice = 'El precio no puede ser negativo.';
-    else if (!PRICE_PATTERN.test(price)) {
-      errors.publicationPrice = 'Ingresa un precio válido, con máximo 2 decimales.';
-    }
-  }
-
-  return errors;
+  const found = {
+    title: titleError(form.title),
+    propertyTypeId: propertyTypeError(form.propertyTypeId, PROPERTY_TYPES),
+    description: descriptionError(form.description),
+    publicationPrice: priceError(form.publicationPrice),
+  };
+  return Object.fromEntries(Object.entries(found).filter(([, message]) => message));
 }
 
 /** Valores normalizados tal como se envían al backend (para comparar y para armar el cuerpo). */
 function normalize(form) {
-  const price = form.publicationPrice.trim();
   return {
     title: form.title.trim(),
     propertyTypeId: Number(form.propertyTypeId),
     description: form.description.trim() || null,
-    publicationPrice: price === '' ? null : Number(price),
+    publicationPrice: parsePriceInput(form.publicationPrice),
   };
 }
 

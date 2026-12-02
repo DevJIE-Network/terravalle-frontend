@@ -6,6 +6,16 @@ import { PhotoUploader } from '@/components/property';
 import { Alert, Button, Input, PageHeader } from '@/components/ui';
 import { buildPropertyDimensionsPath, PROPERTY_TYPES, ROUTES } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
+import {
+  DESCRIPTION_MAX,
+  DESCRIPTION_MIN,
+  descriptionError,
+  formatPricePreview,
+  parsePriceInput,
+  priceError,
+  propertyTypeError,
+  titleError,
+} from '@/utils/propertyRules';
 
 const INITIAL_FORM = {
   title: '',
@@ -52,25 +62,12 @@ function fieldTone(error) {
     : 'focus:border-primary-500 focus:ring-primary-100 border-stone-300 hover:border-stone-400';
 }
 
-/** Reglas de validación por campo (mismo mensaje que el backend). */
+/** Reglas de validación por campo (los mismos mensajes que devuelve el backend). */
 function validateField(name, form) {
-  if (name === 'title') {
-    const title = form.title.trim();
-    if (!title) return 'El título es obligatorio.';
-    if (title.length < 3) return 'El título debe tener al menos 3 caracteres.';
-    if (title.length > 150) return 'El título no puede superar los 150 caracteres.';
-  }
-  if (name === 'propertyTypeId' && !form.propertyTypeId) {
-    return 'Selecciona un tipo de propiedad.';
-  }
-  if (name === 'description' && form.description.trim().length > 3000) {
-    return 'La descripción no puede superar los 3000 caracteres.';
-  }
-  if (name === 'publicationPrice' && form.publicationPrice !== '') {
-    const price = Number(form.publicationPrice);
-    if (Number.isNaN(price)) return 'Ingresa un precio válido.';
-    if (price < 0) return 'El precio no puede ser negativo.';
-  }
+  if (name === 'title') return titleError(form.title);
+  if (name === 'propertyTypeId') return propertyTypeError(form.propertyTypeId, PROPERTY_TYPES);
+  if (name === 'description') return descriptionError(form.description);
+  if (name === 'publicationPrice') return priceError(form.publicationPrice);
   return '';
 }
 
@@ -184,6 +181,9 @@ export default function CreatePropertyPage() {
   const [generalError, setGeneralError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  // Si la propiedad ya se creó pero las fotos fallaron, no se vuelve a crear al reintentar.
+  const [createdId, setCreatedId] = useState(null);
+  const [photoError, setPhotoError] = useState('');
 
   const current = STEPS[step];
   const isLastStep = step === STEPS.length - 1;
@@ -215,6 +215,30 @@ export default function CreatePropertyPage() {
     });
   }
 
+  function goToDimensions(propertyId, message) {
+    releasePhotoPreviews();
+    void navigate(buildPropertyDimensionsPath(propertyId), {
+      replace: true,
+      state: { message },
+    });
+  }
+
+  /** Sube las fotos de una propiedad ya creada; si fallan, explica el motivo y deja reintentar. */
+  async function uploadPhotosFor(propertyId) {
+    try {
+      if (photos.length > 0) await uploadPropertyPhotos(propertyId, photos, setUploadProgress);
+      goToDimensions(
+        propertyId,
+        'Propiedad registrada correctamente. Ahora captura sus dimensiones y características.',
+      );
+    } catch (error) {
+      setUploadProgress(0);
+      setPhotoError(
+        `Tu propiedad ya se guardó como borrador, pero las fotos no se subieron: ${error.message} Cambia o quita la foto indicada y vuelve a intentarlo, o continúa sin fotos.`,
+      );
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (!isLastStep) {
@@ -224,55 +248,61 @@ export default function CreatePropertyPage() {
     if (isSubmitting) return;
 
     setGeneralError('');
+    setPhotoError('');
     setUploadProgress(0);
-
-    const allErrors = validateFields(
-      STEPS.flatMap((item) => item.fields),
-      form,
-    );
-    if (Object.keys(allErrors).length > 0) {
-      setErrors(allErrors);
-      showFirstStepWithErrors(allErrors);
-      return;
-    }
 
     setIsSubmitting(true);
     try {
+      if (createdId) {
+        await uploadPhotosFor(createdId);
+        return;
+      }
+
+      const allErrors = validateFields(
+        STEPS.flatMap((item) => item.fields),
+        form,
+      );
+      if (Object.keys(allErrors).length > 0) {
+        setErrors(allErrors);
+        showFirstStepWithErrors(allErrors);
+        return;
+      }
+
       const payload = {
         title: form.title.trim(),
         propertyTypeId: Number(form.propertyTypeId),
         description: form.description.trim(),
       };
-      if (form.publicationPrice !== '') payload.publicationPrice = Number(form.publicationPrice);
+      const price = parsePriceInput(form.publicationPrice);
+      if (price !== null) payload.publicationPrice = price;
 
-      const response = await createProperty(payload);
-      const propertyId = response.property?.id;
-      if (!propertyId) {
-        throw new Error('La propiedad fue creada, pero no se recibió su identificador.');
-      }
-
-      if (photos.length > 0) {
-        await uploadPropertyPhotos(propertyId, photos, setUploadProgress);
-      }
-      releasePhotoPreviews();
-
-      void navigate(buildPropertyDimensionsPath(propertyId), {
-        replace: true,
-        state: {
-          message:
-            'Propiedad registrada correctamente. Ahora captura sus dimensiones y características.',
-        },
-      });
-    } catch (error) {
-      if (error.status === 400 && Array.isArray(error.details)) {
+      let propertyId;
+      try {
+        const response = await createProperty(payload);
+        propertyId = response.property?.id;
+        if (!propertyId) {
+          throw new Error('La propiedad fue creada, pero no se recibió su identificador.');
+        }
+      } catch (error) {
+        const items = error.fieldErrors?.length
+          ? error.fieldErrors
+          : Array.isArray(error.details)
+            ? error.details
+            : [];
         const backendErrors = {};
-        for (const item of error.details) {
+        for (const item of items) {
           if (item.field) backendErrors[item.field] = item.message;
         }
-        setErrors((previous) => ({ ...previous, ...backendErrors }));
-        showFirstStepWithErrors(backendErrors);
+        if (Object.keys(backendErrors).length > 0) {
+          setErrors((previous) => ({ ...previous, ...backendErrors }));
+          showFirstStepWithErrors(backendErrors);
+        }
+        setGeneralError(error.message || 'No fue posible registrar la propiedad.');
+        return;
       }
-      setGeneralError(error.message || 'No fue posible registrar la propiedad.');
+
+      setCreatedId(propertyId);
+      await uploadPhotosFor(propertyId);
     } finally {
       setIsSubmitting(false);
     }
@@ -284,7 +314,6 @@ export default function CreatePropertyPage() {
         title="Publicar propiedad"
         description="Empieza con lo básico. Se guarda como borrador y después completas medidas, servicios y ubicación."
       />
-
 
       {generalError && (
         <div className="mb-6">
@@ -340,7 +369,7 @@ export default function CreatePropertyPage() {
                 onChange={handleChange}
                 disabled={isSubmitting}
                 rows={4}
-                maxLength={3000}
+                maxLength={DESCRIPTION_MAX}
                 aria-invalid={Boolean(errors.description)}
                 placeholder="Distribución, acabados, vista, qué hay cerca..."
                 className={cn(FIELD_CLASSES, 'resize-y', fieldTone(errors.description))}
@@ -353,21 +382,31 @@ export default function CreatePropertyPage() {
                 ) : (
                   <span />
                 )}
-                <p className="text-ink-muted text-xs">{form.description.length}/3000</p>
+                <p className="text-ink-muted shrink-0 text-xs">
+                  {form.description.trim().length > 0 &&
+                  form.description.trim().length < DESCRIPTION_MIN
+                    ? `Mínimo ${DESCRIPTION_MIN} · `
+                    : ''}
+                  {form.description.length}/{DESCRIPTION_MAX}
+                </p>
               </div>
             </div>
             <Input
               id="publicationPrice"
               name="publicationPrice"
-              type="number"
-              min="0"
-              step="0.01"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
               label="Precio de publicación (MXN)"
               value={form.publicationPrice}
               onChange={handleChange}
               error={errors.publicationPrice}
-              hint="Opcional. Después podrás compararlo con la estimación orientativa."
-              placeholder="Ej. 1450000"
+              hint={
+                formatPricePreview(form.publicationPrice)
+                  ? `Se publicará como ${formatPricePreview(form.publicationPrice)}.`
+                  : 'Opcional. Puedes escribirlo con o sin comas; después lo comparas con la estimación.'
+              }
+              placeholder="Ej. 4,500,000"
               disabled={isSubmitting}
             />
           </div>
@@ -375,6 +414,25 @@ export default function CreatePropertyPage() {
 
         {current.id === 'photos' && (
           <div className="flex flex-col gap-4">
+            {photoError && (
+              <Alert variant="error" title="Las fotos no se subieron">
+                <p>{photoError}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3"
+                  disabled={isSubmitting}
+                  onClick={() =>
+                    goToDimensions(
+                      createdId,
+                      'Propiedad registrada sin fotos. Puedes agregarlas después desde Mis propiedades.',
+                    )
+                  }
+                >
+                  Continuar sin fotos
+                </Button>
+              </Alert>
+            )}
             <PhotoUploader photos={photos} setPhotos={setPhotos} disabled={isSubmitting} />
 
             {isSubmitting && photos.length > 0 && uploadProgress > 0 && (
@@ -404,7 +462,7 @@ export default function CreatePropertyPage() {
             Cancelar
           </Button>
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
-            {step > 0 && (
+            {step > 0 && !createdId && (
               <Button
                 type="button"
                 variant="secondary"
@@ -416,7 +474,7 @@ export default function CreatePropertyPage() {
             )}
             {isLastStep ? (
               <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
-                {isSubmitting ? 'Guardando...' : 'Guardar propiedad'}
+                {isSubmitting ? 'Guardando...' : createdId ? 'Subir fotos' : 'Guardar propiedad'}
               </Button>
             ) : (
               <Button type="submit">Siguiente</Button>

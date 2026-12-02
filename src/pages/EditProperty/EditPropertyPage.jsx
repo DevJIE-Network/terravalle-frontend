@@ -21,6 +21,7 @@ import {
   toChanges,
   validateEditForm,
 } from '@/utils/propertyEdit';
+import { formatPricePreview } from '@/utils/propertyRules';
 import StatusBadge from '@/pages/MyProperties/StatusBadge';
 import PublishSteps from '@/components/property/PublishSteps';
 
@@ -345,7 +346,11 @@ export default function EditPropertyPage() {
                   value={form.publicationPrice}
                   onChange={handleChange}
                   error={errors.publicationPrice}
-                  hint="Déjalo vacío si aún no defines el precio."
+                  hint={
+                    formatPricePreview(form.publicationPrice)
+                      ? `Se publicará como ${formatPricePreview(form.publicationPrice)}.`
+                      : 'Puedes escribirlo con o sin comas. Déjalo vacío si aún no lo defines.'
+                  }
                   disabled={disabled}
                 />
               </div>
