@@ -1,14 +1,16 @@
+import NearbyIcon from '@/components/property/NearbyIcon';
+import PropertyMap from '@/components/property/PropertyMap';
 import ServiceIcon from '@/pages/PropertyServices/ServiceIcon';
 import {
   addressLines,
   constructionRows,
   dimensionRows,
   formatApproxDistance,
-  groupNearbyPlaces,
   hasCoordinates,
   keyFacts,
-  mapEmbedUrl,
   mapLinkUrl,
+  sortNearbyByDistance,
+  travelTimeLabel,
 } from '@/utils/propertyDetail';
 import { serviceIconName } from '@/utils/propertyServices';
 
@@ -122,26 +124,57 @@ export function ServicesSection({ services }) {
   );
 }
 
+/** Lugar cercano: ícono de su categoría, nombre y qué tan lejos está. */
+function NearbyPlaceItem({ place }) {
+  const category = place.category?.name ?? 'Otros';
+  const time = travelTimeLabel(place.approximateDistanceM);
+  return (
+    <li className="flex items-center gap-4 py-3">
+      <span className="bg-primary-50 text-primary-700 flex size-11 shrink-0 items-center justify-center rounded-2xl">
+        <NearbyIcon category={category} className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-ink leading-snug font-medium break-words">{place.name}</p>
+        <p className="text-ink-muted text-xs">{category}</p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="font-display text-ink text-sm font-semibold tabular-nums">
+          {formatApproxDistance(place.approximateDistanceM)}
+        </p>
+        {time && <p className="text-ink-muted text-xs">{time}</p>}
+      </div>
+    </li>
+  );
+}
+
 /** Ubicación con mapa y entorno con distancias aproximadas. */
 export function LocationSection({ property, distanceNote, showMap = true }) {
   const lines = addressLines(property.location);
   const withMap = hasCoordinates(property.location);
-  const groups = groupNearbyPlaces(property.nearbyPlaces);
-  if (!lines && !withMap && groups.length === 0) return null;
+  const places = sortNearbyByDistance(property.nearbyPlaces);
+  if (!lines && !withMap && places.length === 0) return null;
+  const closest = places[0];
+  const half = Math.ceil(places.length / 2);
+  const columns = places.length > 3 ? [places.slice(0, half), places.slice(half)] : [places];
 
   return (
     <DetailSection id="ficha-ubicacion" title="Ubicación y alrededores">
       <div className="flex flex-col gap-6">
         {lines && (
-          <address className="text-ink not-italic">
-            {lines.map((line, index) => (
-              <span
-                key={line}
-                className={index === 0 ? 'block font-semibold' : 'text-ink-muted block'}
-              >
-                {line}
-              </span>
-            ))}
+          <address className="text-ink flex items-start gap-3 not-italic">
+            <span className="bg-earth-50 text-earth-700 mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl">
+              <NearbyIcon category="default" className="size-5" />
+            </span>
+            <span>
+              {lines.map((line, index) => (
+                <span
+                  key={line}
+                  className={index === 0 ? 'block font-semibold' : 'text-ink-muted block text-sm'}
+                >
+                  {line}
+                </span>
+              ))}
+            </span>
           </address>
         )}
 
@@ -153,12 +186,10 @@ export function LocationSection({ property, distanceNote, showMap = true }) {
 
         {withMap && showMap && (
           <div className="overflow-hidden rounded-2xl border border-stone-200">
-            <iframe
-              title={`Mapa de la ubicación de ${property.title}`}
-              src={mapEmbedUrl(property.location)}
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className="aspect-[16/9] w-full"
+            <PropertyMap
+              latitude={property.location.latitude}
+              longitude={property.location.longitude}
+              title={property.title}
             />
             <p className="bg-surface text-ink-muted flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs">
               <span>© colaboradores de OpenStreetMap</span>
@@ -174,34 +205,31 @@ export function LocationSection({ property, distanceNote, showMap = true }) {
           </div>
         )}
 
-        {groups.length > 0 && (
+        {places.length > 0 && (
           <div>
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-ink text-base">Lugares cercanos</h3>
               <p className="text-earth-800 bg-earth-50 rounded-full px-3 py-1 text-xs font-semibold">
                 {distanceNote || 'Las distancias son aproximadas.'}
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {groups.map((group) => (
-                <div key={group.category} className="bg-surface rounded-2xl p-4">
-                  <h4 className="text-primary-800 font-display mb-2 text-sm font-semibold">
-                    {group.category}
-                  </h4>
-                  <ul className="flex flex-col gap-1.5">
-                    {group.items.map((place) => (
-                      <li
-                        key={place.id}
-                        className="flex items-baseline justify-between gap-3 text-sm"
-                      >
-                        <span className="text-ink min-w-0">{place.name}</span>
-                        <span className="text-ink-muted shrink-0 tabular-nums">
-                          {formatApproxDistance(place.approximateDistanceM)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+            {closest && travelTimeLabel(closest.approximateDistanceM) && (
+              <p className="text-ink-muted mb-2 text-sm">
+                Lo más cercano: <span className="text-ink font-medium">{closest.name}</span>,{' '}
+                {travelTimeLabel(closest.approximateDistanceM)}.
+              </p>
+            )}
+            <div className="grid gap-x-8 sm:grid-cols-2">
+              {columns.map((column, index) => (
+                <ul
+                  key={index}
+                  aria-label={index === 0 ? 'Lugares cercanos' : 'Más lugares cercanos'}
+                  className="divide-y divide-stone-200"
+                >
+                  {column.map((place) => (
+                    <NearbyPlaceItem key={place.id} place={place} />
+                  ))}
+                </ul>
               ))}
             </div>
           </div>
