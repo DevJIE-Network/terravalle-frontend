@@ -380,7 +380,7 @@ describe('barra de búsqueda y panel de filtros', () => {
     expect(lastCall()).toEqual({ page: 1, limit: 12 });
   });
 
-  it('en móvil el panel es desplegable y se abre solo cuando hay un error que corregir', async () => {
+  it('el panel de filtros es desplegable y se abre solo cuando hay un error que corregir', async () => {
     const user = userEvent.setup();
     renderCatalog();
     await screen.findByRole('article', { name: HOUSE.title });
@@ -388,8 +388,7 @@ describe('barra de búsqueda y panel de filtros', () => {
     const toggle = screen.getByRole('button', { name: 'Filtros' });
     const panel = document.getElementById(toggle.getAttribute('aria-controls'));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(toggle).toHaveClass('lg:hidden');
-    expect(panel).toHaveClass('hidden', 'lg:flex');
+    expect(panel).toHaveClass('hidden');
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');

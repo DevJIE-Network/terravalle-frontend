@@ -48,15 +48,35 @@ export default function PhotoUploader({
     for (const file of selectedFiles) {
       if (!ALLOWED_TYPES.includes(file.type)) {
         rejectedMessages.push(
-          `${file.name}: formato no permitido.`,
+          /\.hei[cf]$/i.test(file.name) || /hei[cf]/i.test(file.type)
+            ? `${file.name}: es una foto HEIC del iPhone. Conviértela a JPG o en el iPhone elige Ajustes > Cámara > Formatos > Más compatible.`
+            : `${file.name}: no es una imagen JPG, PNG o WebP.`,
         );
         continue;
       }
 
       if (file.size > MAX_FILE_SIZE) {
         rejectedMessages.push(
-          `${file.name}: supera el límite de 5 MB.`,
+          `${file.name}: pesa ${(file.size / (1024 * 1024)).toFixed(1)} MB y el máximo es 5 MB.`,
         );
+        continue;
+      }
+
+      if (file.size === 0) {
+        rejectedMessages.push(`${file.name}: el archivo está vacío o dañado.`);
+        continue;
+      }
+
+      if (
+        photos.some(
+          (photo) =>
+            photo.file?.name === file.name && photo.file?.size === file.size,
+        ) ||
+        acceptedFiles.some(
+          (accepted) => accepted.name === file.name && accepted.size === file.size,
+        )
+      ) {
+        rejectedMessages.push(`${file.name}: ya está en la lista.`);
         continue;
       }
 
@@ -256,4 +276,4 @@ export default function PhotoUploader({
       )}
     </section>
   );
-}
+}

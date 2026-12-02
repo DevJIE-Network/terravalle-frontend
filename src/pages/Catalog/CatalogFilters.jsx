@@ -58,7 +58,7 @@ function ServicesField({ services, selected, error, onToggle }) {
       {services.status === 'ready' && services.items.length === 0 && (
         <p className="text-ink-muted text-sm">Aún no hay servicios disponibles para filtrar.</p>
       )}
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {services.items.map((service) => (
           <label
             key={service.id}
@@ -83,11 +83,46 @@ function ServicesField({ services, selected, error, onToggle }) {
   );
 }
 
+function SearchIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="size-5"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path strokeLinecap="round" d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+function FiltersIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="size-5"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+      <circle cx="16" cy="6" r="2" />
+      <circle cx="10" cy="12" r="2" />
+      <circle cx="18" cy="18" r="2" />
+    </svg>
+  );
+}
+
 /**
  * Barra de búsqueda y panel de filtros del catálogo.
  *
  * - Un solo formulario: Enter en la barra o "Aplicar filtros" validan TODO antes de buscar (CA4).
- * - En móvil el panel es una sección desplegable; desde `lg` siempre está abierto.
+ * - El panel de filtros está plegado en todos los tamaños para que el catálogo se vea primero;
+ *   el botón «Filtros» indica cuántos hay aplicados.
  * - Los valores iniciales salen de la URL; el padre lo reinicia (con `key`) cuando la URL cambia.
  *
  * @param {object} props
@@ -95,8 +130,15 @@ function ServicesField({ services, selected, error, onToggle }) {
  * @param {Record<string, string>} [props.initialErrors] Errores si la URL traía valores inválidos.
  * @param {{ status: 'loading'|'ready'|'error', items: Array<{ id: number, name: string }> }} props.services
  * @param {(filters: object) => void} props.onApply Se llama solo con criterios válidos.
+ * @param {number} [props.activeCount] Cuántos filtros (sin contar la búsqueda) están aplicados.
  */
-export default function CatalogFilters({ initialValues, initialErrors = {}, services, onApply }) {
+export default function CatalogFilters({
+  initialValues,
+  initialErrors = {},
+  services,
+  onApply,
+  activeCount = 0,
+}) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState(initialErrors);
   const [open, setOpen] = useState(Object.keys(initialErrors).length > 0);
@@ -129,6 +171,7 @@ export default function CatalogFilters({ initialValues, initialErrors = {}, serv
       return;
     }
     setErrors({});
+    setOpen(false);
     onApply(result.filters);
   }
 
@@ -139,17 +182,19 @@ export default function CatalogFilters({ initialValues, initialErrors = {}, serv
       aria-label="Buscar y filtrar propiedades"
       onSubmit={handleSubmit}
       noValidate
-      className="mb-6 flex flex-col gap-4 rounded-3xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
+      className="mb-6 flex flex-col gap-4"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <Input
           label="Buscar propiedades"
+          hideLabel
+          leading={<SearchIcon />}
           type="search"
           name="q"
           value={values.q}
           onChange={setField('q')}
           error={errors.q}
-          placeholder="Título, municipio o estado"
+          placeholder="Busca por título, municipio o estado"
           maxLength={CATALOG_FILTER_LIMITS.search + 20}
           autoComplete="off"
         />
@@ -160,17 +205,33 @@ export default function CatalogFilters({ initialValues, initialErrors = {}, serv
           <Button
             variant="secondary"
             size="lg"
+            aria-label="Filtros"
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen((current) => !current)}
-            className="lg:hidden"
+            className="flex-1 gap-2 sm:flex-none"
           >
-            Filtros
+            <FiltersIcon />
+            <span aria-hidden="true">Filtros</span>
+            {activeCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="bg-primary-600 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold text-white"
+              >
+                {activeCount}
+              </span>
+            )}
           </Button>
         </div>
       </div>
 
-      <div id={panelId} className={cn('flex-col gap-5', open ? 'flex' : 'hidden lg:flex')}>
+      <div
+        id={panelId}
+        className={cn(
+          'flex-col gap-5 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6',
+          open ? 'flex' : 'hidden',
+        )}
+      >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <SelectField
             label="Tipo de inmueble"
@@ -261,7 +322,10 @@ export default function CatalogFilters({ initialValues, initialErrors = {}, serv
           onToggle={toggleService}
         />
 
-        <div className="flex sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="ghost" onClick={() => setOpen(false)} className="w-full sm:w-auto">
+            Cerrar
+          </Button>
           <Button type="submit" className="w-full sm:w-auto">
             Aplicar filtros
           </Button>

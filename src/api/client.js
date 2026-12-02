@@ -62,10 +62,32 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
 }
 
+/**
+ * Errores por campo que manda el backend (`errors: [{ field, message }]`), normalizados.
+ * @returns {Array<{ field: string, message: string }>}
+ */
+export function fieldErrorsFrom(body) {
+  const items = Array.isArray(body) ? body : (body?.errors ?? body?.details);
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((item) => item && typeof item.message === 'string')
+    .map((item) => ({ field: String(item.field ?? ''), message: item.message }));
+}
+
+/** Mensaje propio del backend (ya viene en español y dice qué pasó), si lo hay. */
+function backendMessageOf(body) {
+  return typeof body?.message === 'string' && body.message.trim() ? body.message.trim() : null;
+}
+
 client.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status ?? null;
+    const body = error.response?.data ?? null;
+    const backendMessage = backendMessageOf(body);
+    const fieldErrors = fieldErrorsFrom(body);
+    // Un 401 con sesión es «sesión vencida»; en peticiones públicas (login) el backend explica.
+    const sessionExpired = status === 401 && !error.config?.skipAuth;
     let message;
 
     if (error.code === 'ECONNABORTED') {
@@ -74,6 +96,12 @@ client.interceptors.response.use(
       message = ERROR_MESSAGES.network;
     } else if (status >= 500) {
       message = ERROR_MESSAGES[500];
+    } else if (backendMessage && !sessionExpired) {
+      // El backend dice qué falló (p. ej. «La foto x.heic está en formato HEIC...»).
+      message =
+        fieldErrors.length > 0 && !/revisa/i.test(backendMessage)
+          ? `${backendMessage} Revisa los campos marcados.`
+          : backendMessage;
     } else {
       message = ERROR_MESSAGES[status] ?? ERROR_MESSAGES.default;
     }
@@ -86,7 +114,8 @@ client.interceptors.response.use(
     const friendlyError = new Error(message);
     friendlyError.status = status;
     friendlyError.code = error.code ?? null;
-    friendlyError.details = error.response?.data ?? null;
+    friendlyError.details = body;
+    friendlyError.fieldErrors = fieldErrors;
     return Promise.reject(friendlyError);
   },
 );

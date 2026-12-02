@@ -15,7 +15,7 @@ export const INSUFFICIENT_LOCATION_MESSAGE =
 
 /** Aviso declarativo de la sección (la ubicación es manual y declarativa). */
 export const LOCATION_DISCLAIMER =
-  'La ubicación se registra manualmente y cada propiedad conserva una sola ubicación principal: la de su dirección del inmueble.';
+  'Escribe la dirección y marca el punto en el mapa. Cada propiedad conserva una sola ubicación principal: la de su dirección del inmueble.';
 
 /** Formulario vacío. Latitud/longitud como texto porque se capturan a mano. */
 export const EMPTY_LOCATION_FORM = {
@@ -232,4 +232,25 @@ export function toNearbyPlacePayload(form) {
   const rawDistance = (form.approximateDistanceM ?? '').trim();
   if (rawDistance !== '') payload.approximateDistanceM = Number(rawDistance);
   return payload;
+}
+
+/**
+ * Convierte las coordenadas del formulario (texto) en un punto para el mapa.
+ * @param {{ latitude?: string|number, longitude?: string|number }|null} point
+ * @returns {{ latitude: number, longitude: number }|null} null si falta alguna o no es válida.
+ */
+export function parseMapPoint(point) {
+  if (!point) return null;
+  const { latitude, longitude } = point;
+  if (latitude === '' || longitude === '' || latitude == null || longitude == null) return null;
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { latitude: lat, longitude: lng };
+}
+
+/** Coordenada con 6 decimales (≈ 10 cm), como texto para el formulario. */
+export function formatCoordinate(value) {
+  return Number(value).toFixed(6);
 }

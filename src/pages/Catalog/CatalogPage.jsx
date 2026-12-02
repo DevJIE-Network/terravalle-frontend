@@ -137,6 +137,7 @@ export default function CatalogPage() {
         initialErrors={criteria.errors}
         services={services}
         onApply={applyFilters}
+        activeCount={chips.filter((chip) => chip.id !== 'q').length}
       />
 
       <ActiveFilters

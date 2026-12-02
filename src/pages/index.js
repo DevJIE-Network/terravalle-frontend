@@ -13,3 +13,4 @@ export { default as PropertyDimensionsPage } from './PropertyDimensions/Property
 export { default as PropertyServicesPage } from './PropertyServices/PropertyServicesPage';
 export { default as PropertyLocationPage } from './PropertyLocation/PropertyLocationPage';
 export { default as EditPropertyPage } from './EditProperty/EditPropertyPage';
+export { default as PropertyPreviewPage } from './PropertyPreview/PropertyPreviewPage';
