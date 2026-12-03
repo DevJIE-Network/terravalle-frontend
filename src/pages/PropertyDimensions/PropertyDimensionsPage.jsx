@@ -4,7 +4,8 @@ import { estimationService, getPropertyDimensions, savePropertyDimensions } from
 import { Alert, Button, Card, ErrorState, Input, Loader, PageHeader } from '@/components/ui';
 import { useUnsavedChanges } from '@/hooks';
 import { CONSTRUCTION_CONDITIONS, ROUTES } from '@/utils/constants';
-import { cn } from '@/utils/helpers';
+import { cn, focusFirstInvalid } from '@/utils/helpers';
+import { decimalOnly, digitsOnly } from '@/utils/inputFilters';
 import {
   CONSTRUCTION_FIELDS,
   EMPTY_FORM,
@@ -16,6 +17,7 @@ import {
   validateDimensions,
 } from '@/utils/propertyDimensions';
 import PublishSteps from '@/components/property/PublishSteps';
+import StepSaved from '@/components/property/StepSaved';
 
 const DISCLAIMER =
   'Los datos que captures son informativos y no sustituyen la documentación oficial (escrituras, planos ni certificaciones de superficie o construcción).';
@@ -27,6 +29,10 @@ const FORM_FIELDS = ['hasConstruction', ...LAND_FIELDS, ...CONSTRUCTION_FIELDS];
 /* ------------------------------------------------------------------ */
 
 /** Número capturado como texto: así podemos explicar "abc" o "-5" en vez de que el navegador los calle. */
+/** Campos que solo aceptan enteros o números con decimales mientras se escriben. */
+const INTEGER_FIELDS = new Set(['floors', 'bedrooms', 'bathrooms', 'parkingSpaces', 'age']);
+const DECIMAL_FIELDS = new Set(['landArea', 'frontage', 'depth', 'builtArea']);
+
 function NumberField({
   name,
   label,
@@ -65,7 +71,7 @@ function ConstructionToggle({ value, error, onChange, disabled }) {
   return (
     <fieldset aria-describedby={error ? 'hasConstruction-error' : undefined}>
       <legend className="text-ink mb-1.5 text-sm font-medium">¿Existe construcción?</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {options.map((option) => (
           <label
             key={option.value}
@@ -246,7 +252,14 @@ export default function PropertyDimensionsPage() {
   }
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // Las medidas solo aceptan números: enteros en cantidades y con decimales en superficies.
+    const raw = event.target.value;
+    const value = INTEGER_FIELDS.has(name)
+      ? digitsOnly(raw)
+      : DECIMAL_FIELDS.has(name)
+        ? decimalOnly(raw)
+        : raw;
     setForm((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: '' }));
     setSuccessMessage('');
@@ -256,6 +269,7 @@ export default function PropertyDimensionsPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     if (isSaving) return;
+    const formElement = event.currentTarget;
 
     setSaveError('');
     setSuccessMessage('');
@@ -265,7 +279,10 @@ export default function PropertyDimensionsPage() {
     setErrors(result.errors);
 
     // CA4: si hay campos inválidos se marcan y NO se envía nada.
-    if (Object.keys(result.errors).length > 0) return;
+    if (Object.keys(result.errors).length > 0) {
+      focusFirstInvalid(formElement);
+      return;
+    }
 
     try {
       setIsSaving(true);
@@ -288,6 +305,7 @@ export default function PropertyDimensionsPage() {
           if (FORM_FIELDS.includes(item.field)) backendErrors[item.field] = item.message;
         }
         setErrors((current) => ({ ...current, ...backendErrors }));
+        focusFirstInvalid(formElement);
       }
       setSaveError(error.message);
     } finally {
@@ -329,25 +347,13 @@ export default function PropertyDimensionsPage() {
       )}
 
       {status === 'ready' && (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6 lg:col-span-2">
             {introMessage && !successMessage && <Alert variant="info">{introMessage}</Alert>}
 
             <Alert variant="info" title="Información orientativa">
               {DISCLAIMER}
             </Alert>
-
-            {successMessage && (
-              <Alert variant="success" onClose={() => setSuccessMessage('')}>
-                {successMessage}
-              </Alert>
-            )}
-
-            {saveError && (
-              <Alert variant="error" title="No se pudo guardar" onClose={() => setSaveError('')}>
-                {saveError}
-              </Alert>
-            )}
 
             {invalidCount > 0 && (
               <Alert variant="error" title="Revisa los campos marcados">
@@ -358,7 +364,7 @@ export default function PropertyDimensionsPage() {
             )}
 
             <Card title="Terreno">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <NumberField
                   name="landArea"
                   label="Superficie del terreno (m²)"
@@ -380,7 +386,7 @@ export default function PropertyDimensionsPage() {
                 />
 
                 {showConstruction && (
-                  <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
                     <NumberField
                       name="builtArea"
                       label="Superficie construida (m²)"
@@ -392,6 +398,7 @@ export default function PropertyDimensionsPage() {
                     <NumberField
                       name="parkingSpaces"
                       label="Estacionamientos"
+                      hint="Opcional. Vacío cuenta como 0."
                       integer
                       {...fieldProps}
                     />
@@ -415,16 +422,9 @@ export default function PropertyDimensionsPage() {
               </div>
             </Card>
 
-            {warnings.length > 0 && (
-              <Alert variant="warning" title="Revisa la consistencia de tus datos">
-                <ul className="flex list-disc flex-col gap-1 pl-5">
-                  {warnings.map((warning) => (
-                    <li key={warning}>{warning}</li>
-                  ))}
-                </ul>
-                <p className="mt-2">
-                  Se guardaron de todos modos; puedes corregirlos cuando quieras.
-                </p>
+            {saveError && (
+              <Alert variant="error" title="No se pudo guardar" onClose={() => setSaveError('')}>
+                {saveError}
               </Alert>
             )}
 
@@ -436,6 +436,15 @@ export default function PropertyDimensionsPage() {
                 {isSaving ? 'Guardando...' : 'Guardar dimensiones'}
               </Button>
             </div>
+
+            {successMessage && (
+              <StepSaved
+                message={successMessage}
+                warnings={warnings}
+                current="dimensions"
+                propertyId={id}
+              />
+            )}
           </form>
 
           <aside className="flex flex-col gap-4">

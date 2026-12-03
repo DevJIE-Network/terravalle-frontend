@@ -97,7 +97,7 @@ export default function HomePage() {
   return (
     <div className="flex flex-col gap-16 sm:gap-24">
       {/* Portada */}
-      <section className="grid items-center gap-10 lg:grid-cols-[1.05fr_1fr]">
+      <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.05fr_1fr]">
         <div className="flex flex-col gap-6">
           <p className="font-highlight text-earth-700 text-xl">terrenos con historia clara</p>
           <h1 className="font-display text-ink text-4xl leading-[1.05] font-bold text-balance sm:text-5xl lg:text-6xl">
@@ -185,7 +185,7 @@ export default function HomePage() {
       {/* Formato de la ficha */}
       <section
         aria-labelledby="home-sheet"
-        className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]"
+        className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_1.1fr]"
       >
         <div className="flex flex-col gap-4">
           <h2 id="home-sheet" className="text-ink text-2xl sm:text-3xl">
@@ -202,7 +202,7 @@ export default function HomePage() {
           <figcaption className="text-ink-muted mb-4 text-sm">
             Así se ordena la ficha técnica de cada propiedad
           </figcaption>
-          <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
             {SAMPLE_SHEET.map((block) => (
               <dl key={block.group} aria-label={block.group}>
                 <p className="text-primary-800 border-primary-600 mb-1 border-b-2 pb-1.5 text-sm font-semibold">
@@ -226,7 +226,7 @@ export default function HomePage() {
       {/* Para vendedores */}
       <section
         aria-labelledby="home-sellers"
-        className="bg-primary-700 grid gap-10 rounded-[2rem] px-6 py-12 text-white sm:px-12 lg:grid-cols-[1fr_1.4fr]"
+        className="bg-primary-700 grid grid-cols-1 gap-10 rounded-[2rem] px-6 py-12 text-white sm:px-12 lg:grid-cols-[1fr_1.4fr]"
       >
         <div className="flex flex-col items-start gap-4">
           <h2 id="home-sellers" className="text-3xl text-white">
@@ -244,7 +244,7 @@ export default function HomePage() {
             {isAuthenticated ? 'Publicar propiedad' : 'Crear cuenta y publicar'}
           </Button>
         </div>
-        <ol className="grid gap-6 sm:grid-cols-3">
+        <ol className="grid grid-cols-1 gap-6 sm:grid-cols-3">
           {SELLER_STEPS.map((step, index) => (
             <li key={step.title} className="flex flex-col gap-2 border-t border-white/25 pt-4">
               <span className="font-display text-earth-300 text-sm font-semibold">

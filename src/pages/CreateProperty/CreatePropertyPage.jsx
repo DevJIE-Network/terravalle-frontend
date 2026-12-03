@@ -16,6 +16,7 @@ import {
   propertyTypeError,
   titleError,
 } from '@/utils/propertyRules';
+import { priceChars } from '@/utils/inputFilters';
 
 const INITIAL_FORM = {
   title: '',
@@ -80,44 +81,43 @@ function validateFields(fields, form) {
   return errors;
 }
 
-/** Indicador de los tres pasos del registro. */
+/**
+ * Indicador de los tres pasos del registro: «Paso N de 3» y una barra por paso. En pantallas
+ * angostas no se muestran los nombres (el título del paso ya aparece abajo, completo).
+ */
 function StepIndicator({ current }) {
   return (
-    <ol className="flex items-center gap-2" aria-label="Pasos del registro">
-      {STEPS.map((step, index) => {
-        const done = index < current;
-        const active = index === current;
-        return (
-          <li
-            key={step.id}
-            aria-current={active ? 'step' : undefined}
-            className="flex min-w-0 flex-1 items-center gap-2"
-          >
-            <span
-              className={cn(
-                'font-display flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
-                active && 'bg-primary-600 text-white',
-                done && 'bg-primary-100 text-primary-800',
-                !active && !done && 'border border-stone-300 text-stone-500',
-              )}
-            >
-              {done ? '✓' : index + 1}
-            </span>
-            <span
-              className={cn(
-                'truncate text-sm',
-                active ? 'text-ink font-semibold' : 'text-ink-muted hidden sm:inline',
-              )}
-            >
-              {step.title}
-            </span>
-            {index < STEPS.length - 1 && (
-              <span aria-hidden="true" className="h-px flex-1 bg-stone-300" />
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <div>
+      <p className="text-ink-muted text-sm" aria-hidden="true">
+        Paso {current + 1} de {STEPS.length}
+      </p>
+      <ol className="mt-2 grid grid-cols-3 gap-2" aria-label="Pasos del registro">
+        {STEPS.map((step, index) => {
+          const done = index < current;
+          const active = index === current;
+          return (
+            <li key={step.id} aria-current={active ? 'step' : undefined} className="min-w-0">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'block h-1.5 rounded-full',
+                  done || active ? 'bg-primary-600' : 'bg-stone-200',
+                )}
+              />
+              <span
+                className={cn(
+                  'mt-2 text-sm break-words',
+                  'sr-only sm:not-sr-only sm:block',
+                  active ? 'text-ink font-semibold' : 'text-ink-muted',
+                )}
+              >
+                {done ? `${step.title} (listo)` : step.title}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -127,14 +127,14 @@ function TypePicker({ value, error, disabled, onChange }) {
   return (
     <fieldset aria-describedby={error ? errorId : undefined}>
       <legend className="text-ink mb-2 text-sm font-medium">Tipo de propiedad</legend>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
         {PROPERTY_TYPES.map((type) => {
           const checked = String(type.id) === value;
           return (
             <label
               key={type.id}
               className={cn(
-                'flex cursor-pointer flex-col gap-0.5 rounded-xl border bg-white px-4 py-3 transition',
+                'flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-xl border bg-white px-4 py-3 transition',
                 checked
                   ? 'border-primary-600 ring-primary-600/20 ring-2'
                   : 'border-stone-300 hover:border-stone-400',
@@ -151,9 +151,13 @@ function TypePicker({ value, error, disabled, onChange }) {
                   onChange={onChange}
                   className="accent-primary-600 size-4"
                 />
-                <span className="font-display text-ink font-semibold">{type.name}</span>
+                <span className="font-display text-ink min-w-0 font-semibold break-words">
+                  {type.name}
+                </span>
               </span>
-              <span className="text-ink-muted pl-6 text-xs">{TYPE_HINTS[type.name]}</span>
+              <span className="text-ink-muted pl-6 text-xs break-words">
+                {TYPE_HINTS[type.name]}
+              </span>
             </label>
           );
         })}
@@ -189,7 +193,10 @@ export default function CreatePropertyPage() {
   const isLastStep = step === STEPS.length - 1;
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // El precio solo acepta números, comas, punto y $ mientras se escribe.
+    const value =
+      name === 'publicationPrice' ? priceChars(event.target.value) : event.target.value;
     setForm((previous) => ({ ...previous, [name]: value }));
     setErrors((previous) => ({ ...previous, [name]: '' }));
   }
@@ -350,7 +357,7 @@ export default function CreatePropertyPage() {
               value={form.title}
               onChange={handleChange}
               error={errors.title}
-              placeholder="Ej. Casa con jardín en Fluvial Vallarta"
+              placeholder="Ej. Casa con jardín en Versalles"
               disabled={isSubmitting}
             />
           </div>

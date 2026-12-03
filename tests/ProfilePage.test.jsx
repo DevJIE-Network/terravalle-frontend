@@ -143,8 +143,13 @@ describe('HU-019 · Actualizar mi perfil', () => {
     ['Correo electrónico de la cuenta', 'ana@correo', 'Ingresa un correo electrónico válido.'],
     [
       'Teléfono de contacto',
-      '77-ABC-1234',
+      '773-123-4567-',
       'El teléfono solo puede contener números, espacios, guiones y +.',
+    ],
+    [
+      'Nombre completo',
+      '-Ana',
+      'El nombre solo puede tener letras, espacios, apóstrofo, punto y guion (sin números ni símbolos).',
     ],
     ['Teléfono de contacto', '12345', 'El teléfono debe tener entre 10 y 15 dígitos.'],
     ['Correo de contacto', 'ventas@', 'Ingresa un correo de contacto válido.'],

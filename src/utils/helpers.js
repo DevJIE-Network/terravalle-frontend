@@ -89,3 +89,18 @@ export function isValidEmail(value) {
   const domain = value.slice(at + 1);
   return domain.slice(1, -1).includes('.');
 }
+
+/**
+ * Lleva al usuario al primer campo marcado como inválido dentro de `container` (lo centra en la
+ * pantalla y le da el foco). Se espera un cuadro para que React ya haya pintado los errores.
+ * @param {HTMLElement|null|undefined} container Normalmente el `<form>`.
+ */
+export function focusFirstInvalid(container) {
+  if (!container) return;
+  requestAnimationFrame(() => {
+    const field = container.querySelector('[aria-invalid="true"]');
+    if (!field) return;
+    field.scrollIntoView?.({ block: 'center' });
+    field.focus({ preventScroll: true });
+  });
+}

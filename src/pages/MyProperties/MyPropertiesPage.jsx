@@ -10,6 +10,7 @@ import {
   Loader,
   PageHeader,
 } from '@/components/ui';
+import ContactReminder from '@/components/property/ContactReminder';
 import { ROUTES } from '@/utils/constants';
 import {
   ACTION_CONFIG,
@@ -142,6 +143,12 @@ export default function MyPropertiesPage() {
           <Alert variant="success" onClose={() => setNotice('')}>
             {notice}
           </Alert>
+        </div>
+      )}
+
+      {view === 'ready' && properties.length > 0 && (
+        <div className="mb-4">
+          <ContactReminder />
         </div>
       )}
 

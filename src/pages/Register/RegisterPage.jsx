@@ -6,6 +6,8 @@ import AuthShell from '@/components/layout/AuthShell';
 import { Alert, Button, Input } from '@/components/ui';
 import { ROUTES } from '@/utils/constants';
 import { isValidEmail } from '@/utils/helpers';
+import { personNameChars } from '@/utils/inputFilters';
+import { PASSWORD_HINT, collapseSpaces, passwordError, personNameError } from '@/utils/textRules';
 
 const INITIAL_FORM = {
   name: '',
@@ -24,7 +26,9 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // En el nombre no se pueden teclear números ni símbolos.
+    const value = name === 'name' ? personNameChars(event.target.value) : event.target.value;
 
     setForm((previous) => ({
       ...previous,
@@ -47,13 +51,8 @@ export default function RegisterPage() {
     const email = form.email.trim();
 
     // Nombre
-    if (!name) {
-      newErrors.name = 'El nombre es obligatorio.';
-    } else if (name.length < 2) {
-      newErrors.name = 'El nombre debe tener al menos 2 caracteres.';
-    } else if (name.length > 120) {
-      newErrors.name = 'El nombre no puede superar los 120 caracteres.';
-    }
+    const nameError = personNameError(name);
+    if (nameError) newErrors.name = nameError;
 
     // Correo
     if (!email) {
@@ -63,13 +62,8 @@ export default function RegisterPage() {
     }
 
     // Contraseña
-    if (!form.password) {
-      newErrors.password = 'La contraseña es obligatoria.';
-    } else if (form.password.length < 8) {
-      newErrors.password = 'La contraseña debe tener al menos 8 caracteres.';
-    } else if (form.password.length > 72) {
-      newErrors.password = 'La contraseña no puede superar los 72 caracteres.';
-    }
+    const passwordProblem = passwordError(form.password);
+    if (passwordProblem) newErrors.password = passwordProblem;
 
     // Confirmación
     if (!form.confirmPassword) {
@@ -105,7 +99,7 @@ export default function RegisterPage() {
        * Solamente sirve para validación en frontend.
        */
       await registerUser({
-        name: form.name.trim(),
+        name: collapseSpaces(form.name),
         email: form.email.trim().toLowerCase(),
         password: form.password,
       });
@@ -175,7 +169,7 @@ export default function RegisterPage() {
           placeholder="Ingresa tu contraseña"
           autoComplete="new-password"
           error={errors.password}
-          hint="Debe tener entre 8 y 72 caracteres."
+          hint={PASSWORD_HINT}
         />
 
         <Input

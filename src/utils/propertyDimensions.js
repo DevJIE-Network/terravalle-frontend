@@ -30,6 +30,10 @@ export const INTEGER_LIMITS = {
 
 /** Tolerancia para avisar que frente × fondo no coincide con la superficie del terreno. */
 const AREA_MISMATCH_TOLERANCE = 0.3;
+/** A partir de esta diferencia (10 veces) es casi seguro un error de captura y se bloquea. */
+const AREA_MISMATCH_BLOCK_RATIO = 10;
+/** Holgura de la API: la superficie puede superar frente × fondo hasta en 10 %. */
+const LAND_OVER_PRODUCT_TOLERANCE = 1.1;
 
 /** Estado inicial del formulario. `hasConstruction` queda vacío para obligar a elegir. */
 export const EMPTY_FORM = {
@@ -114,6 +118,8 @@ export function validateDimensions(form) {
     if (builtAreaError) errors.builtArea = builtAreaError;
 
     for (const field of ['bedrooms', 'bathrooms', 'parkingSpaces', 'age']) {
+      // Los estacionamientos son opcionales: vacío se guarda como 0 (igual que en la API).
+      if (field === 'parkingSpaces' && String(form.parkingSpaces ?? '').trim() === '') continue;
       const message = numberError(field, form[field], { integer: true });
       if (message) errors[field] = message;
     }
@@ -127,7 +133,36 @@ export function validateDimensions(form) {
     }
   }
 
+  if (!errors.landArea && !errors.frontage && !errors.depth) {
+    Object.assign(errors, areaMismatchErrors(form));
+  }
+
   return { errors, warnings: Object.keys(errors).length ? [] : buildWarnings(form) };
+}
+
+/**
+ * Errores de captura en las medidas del terreno (sí bloquean):
+ * - La superficie no puede pasar de frente × fondo (+10 %): la misma regla que aplica la API.
+ * - Frente × fondo 10 veces mayor que la superficie, p. ej. 5000 × 5000 en un terreno de 5,000 m².
+ */
+function areaMismatchErrors(form) {
+  const landArea = parseNumber(form.landArea).value;
+  const frontage = parseNumber(form.frontage).value;
+  const depth = parseNumber(form.depth).value;
+  if (!landArea || !frontage || !depth) return {};
+  const product = frontage * depth;
+  if (landArea > product * LAND_OVER_PRODUCT_TOLERANCE) {
+    return {
+      landArea: `La superficie del terreno no puede ser mayor que el frente por el fondo (${formatArea(product)}). Revisa las medidas.`,
+    };
+  }
+  if (product / landArea >= AREA_MISMATCH_BLOCK_RATIO) {
+    return {
+      frontage: 'Revisa esta medida.',
+      depth: `Frente × fondo da ${formatArea(product)} y la superficie del terreno es ${formatArea(landArea)}. Revisa el frente, el fondo o la superficie: no pueden ser tan distintos.`,
+    };
+  }
+  return {};
 }
 
 /** Avisos de consistencia (no bloquean). Solo se calculan con datos ya válidos. */
