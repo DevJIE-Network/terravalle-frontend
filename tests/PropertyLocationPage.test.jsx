@@ -58,7 +58,7 @@ function renderPage() {
 }
 
 const saveButton = () =>
-  within(streetInput().closest('form')).getByRole('button', {
+  within(latitudeInput().closest('form')).getByRole('button', {
     name: /Guardar ubicación|Guardando|Reintentar/,
   });
 const streetInput = () => screen.getByLabelText('Calle');
@@ -66,6 +66,17 @@ const latitudeInput = () => screen.getByLabelText('Latitud');
 
 async function ready() {
   await screen.findByLabelText('Calle');
+}
+
+/** Paso 2 de la ubicación: el punto en el mapa (donde se guarda). */
+async function toPoint(user) {
+  await user.click(screen.getByRole('button', { name: 'Siguiente: Punto en el mapa' }));
+  await screen.findByLabelText('Latitud');
+}
+
+/** Paso 3 de la ubicación: los lugares cercanos. */
+async function toNearby(user) {
+  await user.click(screen.getByRole('button', { name: 'Lugares cercanos' }));
 }
 
 beforeEach(() => {
@@ -83,6 +94,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     const user = userEvent.setup();
     renderPage();
     await ready();
+    await toPoint(user);
 
     await user.clear(latitudeInput());
     await user.click(latitudeInput());
@@ -95,6 +107,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
   it('las coordenadas usan teclado completo (en iPhone el numérico no tiene «-»)', async () => {
     renderPage();
     await ready();
+    await toPoint(userEvent.setup());
     expect(latitudeInput()).toHaveAttribute('inputmode', 'text');
     expect(screen.getByLabelText('Longitud')).toHaveAttribute('inputmode', 'text');
   });
@@ -110,6 +123,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     });
     renderPage();
     await ready();
+    await toPoint(user);
 
     await user.click(screen.getByRole('button', { name: 'Usar mi ubicación actual' }));
 
@@ -127,6 +141,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     });
     renderPage();
     await ready();
+    await toPoint(user);
 
     await user.click(screen.getByRole('button', { name: 'Usar mi ubicación actual' }));
 
@@ -143,32 +158,47 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     const user = userEvent.setup();
     renderPage();
     await ready();
-    await screen.findByText('Hospital General');
 
+    // Paso 1: dirección
+    expect(screen.getByText('Paso 1 de 3 · Dirección')).toBeInTheDocument();
     expect(streetInput()).toHaveValue('Av. Juárez 10');
     expect(screen.getByLabelText('Municipio o localidad')).toHaveValue('Tula de Allende');
-    expect(latitudeInput()).toHaveValue('20.0346');
     expect(api.getPropertyLocation).toHaveBeenCalledWith('7');
-    expect(api.getNearbyPlaces).toHaveBeenCalledWith('7');
-    expect(api.getNearbyPlaceCategories).toHaveBeenCalled();
-    expect(screen.getByText('650 m aprox.')).toBeInTheDocument();
+
+    // Paso 2: punto en el mapa; sin cambios no envía nada pero lo dice.
+    await toPoint(user);
+    expect(latitudeInput()).toHaveValue('20.0346');
     expect(saveButton()).toBeEnabled();
     await user.click(saveButton());
     expect(api.savePropertyLocation).not.toHaveBeenCalled();
+    expect(await screen.findByText('La ubicación ya está guardada.')).toBeInTheDocument();
+
+    // Paso 3: lugares cercanos
+    await toNearby(user);
+    await screen.findByText('Hospital General');
+    expect(api.getNearbyPlaces).toHaveBeenCalledWith('7');
+    expect(api.getNearbyPlaceCategories).toHaveBeenCalled();
+    expect(screen.getByText('650 m aprox.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continuar: Precio' })).toHaveAttribute(
+      'href',
+      '/mis-propiedades/7/estimacion',
+    );
   });
 
   it('muestra el punto guardado, las coordenadas resumidas y el texto declarativo de una sola ubicación', async () => {
     renderPage();
     await ready();
+    expect(screen.getByText(/una sola ubicación principal/)).toBeInTheDocument();
+    await toPoint(userEvent.setup());
 
     expect(screen.getByText('Tula de Allende, Hidalgo')).toBeInTheDocument();
     expect(screen.getByTestId('coordinates-summary')).toHaveTextContent('20.0346, -99.2119');
-    expect(screen.getByText(/una sola ubicación principal/)).toBeInTheDocument();
   });
 
   it('muestra el mapa interactivo de OpenStreetMap sin pedir API key', async () => {
     renderPage();
     await ready();
+    await toPoint(userEvent.setup());
 
     expect(screen.getByRole('region', { name: 'Mapa de la ubicación' })).toBeInTheDocument();
     expect(screen.getByText(/Haz clic en el mapa para colocar el punto/)).toBeInTheDocument();
@@ -178,6 +208,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     api.getPropertyLocation.mockResolvedValue({ ...LOCATION, latitude: null, longitude: null });
     renderPage();
     await ready();
+    await toPoint(userEvent.setup());
 
     expect(screen.queryByTestId('coordinates-summary')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Mapa de la ubicación' })).toBeInTheDocument();
@@ -187,6 +218,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     api.getNearbyPlaces.mockResolvedValue([]);
     renderPage();
     await ready();
+    await toNearby(userEvent.setup());
 
     expect(
       await screen.findByText('No hay puntos de interés cercanos registrados.'),
@@ -210,6 +242,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     });
     renderPage();
     await ready();
+    await toNearby(user);
 
     await user.selectOptions(await screen.findByLabelText('Categoría'), '2');
     await user.type(screen.getByLabelText('Nombre del punto'), 'Escuela Benito Juárez');
@@ -233,6 +266,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     api.deleteNearbyPlace.mockResolvedValue({ message: 'Punto cercano eliminado correctamente.' });
     renderPage();
     await ready();
+    await toNearby(user);
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Hospital General' }));
     const dialog = screen.getByRole('dialog');
@@ -250,6 +284,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     const user = userEvent.setup();
     renderPage();
     await ready();
+    await toPoint(user);
 
     await user.clear(latitudeInput());
     await user.type(latitudeInput(), '20.0346');
@@ -266,6 +301,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     api.getPropertyLocation.mockResolvedValue({ ...LOCATION, latitude: null, longitude: null });
     renderPage();
     await ready();
+    await toPoint(user);
 
     await user.type(latitudeInput(), '95');
     await user.type(screen.getByLabelText('Longitud'), '-200');
@@ -281,6 +317,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     api.getPropertyLocation.mockResolvedValue(null);
     renderPage();
     await ready();
+    await toPoint(user);
 
     await user.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent(/dirección.*coordenadas/i);
@@ -304,6 +341,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
 
     await user.clear(streetInput());
     await user.type(streetInput(), 'Av. Juárez 99');
+    await toPoint(user);
     await user.clear(latitudeInput());
     await user.clear(screen.getByLabelText('Longitud'));
     expect(saveButton()).toBeEnabled();
@@ -319,8 +357,10 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     });
     expect(await screen.findByText('Ubicación guardada correctamente.')).toBeInTheDocument();
     expect(screen.queryByTestId('coordinates-summary')).not.toBeInTheDocument();
-    expect(streetInput()).toHaveValue('Av. Juárez 99');
+    expect(screen.getByRole('link', { name: 'Continuar: Precio' })).toBeInTheDocument();
     expect(saveButton()).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Atrás: Dirección' }));
+    expect(streetInput()).toHaveValue('Av. Juárez 99');
   });
 
   it('evita el doble envío mientras se guarda', async () => {
@@ -331,6 +371,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
 
     await user.clear(streetInput());
     await user.type(streetInput(), 'Av. Juárez 99');
+    await toPoint(user);
     await user.dblClick(saveButton());
 
     expect(api.savePropertyLocation).toHaveBeenCalledTimes(1);
@@ -353,14 +394,17 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
 
     await user.clear(streetInput());
     await user.type(streetInput(), 'Calle Nueva');
+    await toPoint(user);
     await user.click(saveButton());
 
+    // El error es de la dirección: regresa a ese paso con el campo marcado.
     expect(await screen.findByText('La ubicación no es válida.')).toBeInTheDocument();
     expect(screen.getByText('El estado es obligatorio con municipio.')).toBeInTheDocument();
     expect(screen.getByLabelText('Estado')).toHaveAttribute('aria-invalid', 'true');
     expect(streetInput()).toHaveValue('Calle Nueva');
     expect(screen.getByLabelText('Estado')).toHaveValue('Hidalgo');
-    expect(saveButton()).toHaveTextContent('Reintentar');
+    await toPoint(user);
+    expect(saveButton()).toHaveTextContent('Guardar ubicación');
     expect(saveButton()).toBeEnabled();
   });
 
@@ -374,11 +418,14 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
 
     await user.clear(streetInput());
     await user.type(streetInput(), 'Calle Nueva');
+    await toPoint(user);
     await user.click(saveButton());
 
     expect(
       await screen.findByText('Ocurrió un problema en el servidor.'),
     ).toBeInTheDocument();
+    expect(saveButton()).toHaveTextContent('Reintentar');
+    await user.click(screen.getByRole('button', { name: 'Atrás: Dirección' }));
     expect(streetInput()).toHaveValue('Calle Nueva');
   });
 
@@ -393,6 +440,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     );
     renderPage();
     await ready();
+    await toNearby(user);
 
     await user.selectOptions(await screen.findByLabelText('Categoría'), '1');
     await user.type(screen.getByLabelText('Nombre del punto'), 'Hospital General');
@@ -416,6 +464,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     );
     renderPage();
     await ready();
+    await toNearby(user);
 
     await user.click(await screen.findByRole('button', { name: 'Eliminar Hospital General' }));
     const dialog = screen.getByRole('dialog');
@@ -428,6 +477,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
   it('carga las categorías desde la API, sin listas hardcodeadas', async () => {
     renderPage();
     await ready();
+    await toNearby(userEvent.setup());
 
     const select = await screen.findByLabelText('Categoría');
     expect(select).toContainHTML('Hospital');
@@ -442,6 +492,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
       .mockResolvedValueOnce(CATEGORIES);
     renderPage();
     await ready();
+    await toNearby(user);
 
     const categoriesError = await screen.findByText('No pudimos cargar las categorías');
     expect(categoriesError).toBeInTheDocument();

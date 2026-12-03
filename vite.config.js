@@ -11,6 +11,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // El registro lo hace src/main.jsx (busca versiones nuevas cada hora y al volver a la app).
+      injectRegister: false,
       includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: 'TerraValle',
@@ -36,6 +38,11 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Una versión nueva se activa en cuanto se descarga (no espera a que se cierren todas
+        // las pestañas) y la página se recarga sola con ella; se borran los archivos viejos.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webp}'],

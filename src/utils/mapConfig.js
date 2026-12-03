@@ -7,6 +7,8 @@
  * bloquear sitios publicados; sirve para desarrollo local.
  */
 
+import { isStaleChunkError, reloadOnceForNewVersion } from '@/utils/appUpdates';
+
 const OSM_LINK =
   '&copy; <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>';
 const CARTO_KEY = (import.meta.env.VITE_MAP_TILES_KEY ?? '').trim();
@@ -54,6 +56,13 @@ export function propertyPinIcon(L) {
 
 /** Carga Leaflet y su hoja de estilos solo cuando un mapa se muestra. */
 export async function loadLeaflet() {
-  const [module] = await Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
-  return module.default ?? module;
+  try {
+    const [module] = await Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
+    return module.default ?? module;
+  } catch (error) {
+    // La versión guardada de la app pide un archivo que ya no existe: se recarga una vez
+    // para tomar la versión publicada; si ya se intentó, se muestra el aviso del mapa.
+    if (isStaleChunkError(error) && reloadOnceForNewVersion()) return new Promise(() => {});
+    throw error;
+  }
 }
