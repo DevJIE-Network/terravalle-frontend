@@ -1,23 +1,8 @@
 import { NavLink } from 'react-router-dom';
 import Button from '@/components/ui/Button';
-import {
-  buildPropertyDimensionsPath,
-  buildPropertyEditPath,
-  buildPropertyEstimationPath,
-  buildPropertyLocationPath,
-  buildPropertyPreviewPath,
-  buildPropertyServicesPath,
-} from '@/utils/constants';
+import { buildPropertyPreviewPath } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
-
-/** Secciones de la ficha en el orden en que conviene llenarlas. */
-const PUBLISH_STEPS = [
-  { id: 'general', label: 'Datos generales', path: buildPropertyEditPath },
-  { id: 'dimensions', label: 'Dimensiones', path: buildPropertyDimensionsPath },
-  { id: 'services', label: 'Servicios', path: buildPropertyServicesPath },
-  { id: 'location', label: 'Ubicación', path: buildPropertyLocationPath },
-  { id: 'estimation', label: 'Precio', path: buildPropertyEstimationPath },
-];
+import { PUBLISH_STEPS, nextPublishStep } from '@/utils/publishSteps';
 
 /**
  * Barra de pasos de la publicación: muestra en qué sección está el vendedor y permite saltar
@@ -28,8 +13,7 @@ const PUBLISH_STEPS = [
  * @param {string|number} [props.propertyId] Sin id (alta nueva) los pasos no son enlaces.
  */
 export default function PublishSteps({ current, propertyId }) {
-  const currentIndex = PUBLISH_STEPS.findIndex((step) => step.id === current);
-  const next = PUBLISH_STEPS[currentIndex + 1];
+  const next = nextPublishStep(current);
   const hasId = propertyId !== undefined && propertyId !== null && propertyId !== '';
 
   return (

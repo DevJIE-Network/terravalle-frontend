@@ -318,7 +318,7 @@ function FormSection({ title, description, children }) {
         <span className="text-ink block text-sm font-semibold">{title}</span>
         <span className="text-ink-muted block text-sm">{description}</span>
       </legend>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
@@ -487,7 +487,7 @@ export default function ProfilePage() {
             </Alert>
           )}
 
-          <div className="grid items-start gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
             <div className="flex flex-col gap-6 lg:col-span-2">
               {!isEditing && (
                 <>

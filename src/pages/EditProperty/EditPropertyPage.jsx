@@ -11,7 +11,7 @@ import {
   buildPropertyLocationPath,
   buildPropertyServicesPath,
 } from '@/utils/constants';
-import { cn, formatPrice } from '@/utils/helpers';
+import { cn, focusFirstInvalid, formatPrice } from '@/utils/helpers';
 import { getStatusConfig, isEditable } from '@/utils/myProperties';
 import {
   DESCRIPTION_MAX,
@@ -24,6 +24,7 @@ import {
 import { formatPricePreview } from '@/utils/propertyRules';
 import StatusBadge from '@/pages/MyProperties/StatusBadge';
 import PublishSteps from '@/components/property/PublishSteps';
+import StepSaved from '@/components/property/StepSaved';
 
 const EDITABLE_FIELDS = ['title', 'propertyTypeId', 'description', 'publicationPrice'];
 
@@ -167,13 +168,17 @@ export default function EditPropertyPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     if (isSaving || !isDirty) return;
+    const formElement = event.currentTarget;
 
     setSaveError('');
     setSuccessMessage('');
 
     const found = validateEditForm(form);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      focusFirstInvalid(formElement);
+      return;
+    }
 
     try {
       setIsSaving(true);
@@ -194,6 +199,7 @@ export default function EditPropertyPage() {
           if (EDITABLE_FIELDS.includes(item.field)) backendErrors[item.field] = item.message;
         }
         setErrors((current) => ({ ...current, ...backendErrors }));
+        focusFirstInvalid(formElement);
       }
       setSaveError(error.details?.message ?? error.message);
     } finally {
@@ -234,23 +240,11 @@ export default function EditPropertyPage() {
       )}
 
       {view === 'ready' && (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6 lg:col-span-2">
             {locked && (
               <Alert variant="warning" title="Propiedad retirada">
                 Esta publicación se retiró de forma definitiva y ya no se puede editar.
-              </Alert>
-            )}
-
-            {successMessage && (
-              <Alert variant="success" onClose={() => setSuccessMessage('')}>
-                {successMessage}
-              </Alert>
-            )}
-
-            {saveError && (
-              <Alert variant="error" title="No se pudo guardar" onClose={() => setSaveError('')}>
-                {saveError}
               </Alert>
             )}
 
@@ -356,6 +350,12 @@ export default function EditPropertyPage() {
               </div>
             </Card>
 
+            {saveError && (
+              <Alert variant="error" title="No se pudo guardar" onClose={() => setSaveError('')}>
+                {saveError}
+              </Alert>
+            )}
+
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
               <Button variant="secondary" to={ROUTES.MY_PROPERTIES}>
                 Cancelar
@@ -364,6 +364,10 @@ export default function EditPropertyPage() {
                 {isSaving ? 'Guardando...' : 'Guardar cambios'}
               </Button>
             </div>
+
+            {successMessage && (
+              <StepSaved message={successMessage} current="general" propertyId={id} />
+            )}
           </form>
 
           <aside className="flex flex-col gap-4">

@@ -151,6 +151,47 @@ describe('HU-021 · Formulario de dimensiones', () => {
     expect(screen.getByText('10 m')).toBeInTheDocument();
   });
 
+  it('después de guardar con avisos, confirma y ofrece el siguiente paso', async () => {
+    const user = userEvent.setup();
+    api.savePropertyDimensions.mockResolvedValue({
+      message: 'Dimensiones guardadas.',
+      dimensions: { landArea: 150, frontage: 10, depth: 25, hasConstruction: false },
+    });
+    renderPage();
+    await ready();
+
+    await user.type(field('Superficie del terreno (m²)'), '150');
+    await user.type(field('Frente (m)'), '10');
+    await user.type(field('Fondo (m)'), '25');
+    await user.click(screen.getByLabelText('No, es solo terreno'));
+    await user.click(screen.getByRole('button', { name: 'Guardar dimensiones' }));
+
+    expect(await screen.findByText('Dimensiones guardadas.')).toBeInTheDocument();
+    expect(screen.getByText(/Frente × fondo da 250 m²/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continuar: Servicios' })).toHaveAttribute(
+      'href',
+      '/mis-propiedades/7/servicios',
+    );
+    expect(screen.getByRole('link', { name: 'Ver vista previa' })).toBeInTheDocument();
+  });
+
+  it('bloquea medidas imposibles (frente × fondo 10 veces distinto) y lleva al campo', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await ready();
+
+    await user.type(field('Superficie del terreno (m²)'), '5000');
+    await user.type(field('Frente (m)'), '5000');
+    await user.type(field('Fondo (m)'), '5000');
+    await user.click(screen.getByLabelText('No, es solo terreno'));
+    await user.click(screen.getByRole('button', { name: 'Guardar dimensiones' }));
+
+    expect(await screen.findByText(/no pueden ser tan distintos/)).toBeInTheDocument();
+    expect(field('Fondo (m)')).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(field('Frente (m)')).toHaveFocus());
+    expect(api.savePropertyDimensions).not.toHaveBeenCalled();
+  });
+
   it('precarga los datos existentes para editarlos', async () => {
     api.getPropertyDimensions.mockResolvedValue(STORED);
     renderPage();

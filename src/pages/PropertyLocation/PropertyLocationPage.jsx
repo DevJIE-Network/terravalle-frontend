@@ -15,7 +15,7 @@ import {
   ROUTES,
   buildPropertyEditPath,
 } from '@/utils/constants';
-import { cn } from '@/utils/helpers';
+import { cn, focusFirstInvalid } from '@/utils/helpers';
 import {
   LOCATION_DISCLAIMER,
   LOCATION_TEXT_MAX,
@@ -29,12 +29,22 @@ import {
 import LocationMapPanel from './LocationMapPanel';
 import NearbyPlacesSection from './NearbyPlacesSection';
 import PublishSteps from '@/components/property/PublishSteps';
+import StepSaved from '@/components/property/StepSaved';
 
 /* ------------------------------------------------------------------ */
 /* Formulario de ubicación                                             */
 /* ------------------------------------------------------------------ */
 
-function LocationForm({ form, errors, propertyId, isSaving, saveFailed, onChange, onSubmit }) {
+function LocationForm({
+  form,
+  errors,
+  propertyId,
+  isSaving,
+  saveFailed,
+  onChange,
+  onSubmit,
+  children,
+}) {
   const disabled = isSaving;
 
   return (
@@ -44,7 +54,7 @@ function LocationForm({ form, errors, propertyId, isSaving, saveFailed, onChange
 
         <fieldset className="flex flex-col gap-4" disabled={disabled}>
           <legend className="text-ink mb-2 text-sm font-semibold">Dirección</legend>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Input
               id="street"
               name="street"
@@ -91,7 +101,7 @@ function LocationForm({ form, errors, propertyId, isSaving, saveFailed, onChange
 
         <fieldset className="mt-6 flex flex-col gap-4" disabled={disabled}>
           <legend className="text-ink mb-2 text-sm font-semibold">Localidad</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               id="municipality"
               name="municipality"
@@ -114,7 +124,7 @@ function LocationForm({ form, errors, propertyId, isSaving, saveFailed, onChange
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               id="postalCode"
               name="postalCode"
@@ -141,14 +151,16 @@ function LocationForm({ form, errors, propertyId, isSaving, saveFailed, onChange
 
         <fieldset className="mt-6 flex flex-col gap-4" disabled={disabled}>
           <legend className="text-ink mb-2 text-sm font-semibold">Coordenadas</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               id="latitude"
               name="latitude"
               label="Latitud"
               type="text"
-              inputMode="decimal"
+              inputMode="text"
               autoComplete="off"
+              autoCapitalize="off"
+              placeholder="Ej. 20.6534"
               value={form.latitude}
               onChange={onChange}
               error={errors.latitude}
@@ -159,12 +171,14 @@ function LocationForm({ form, errors, propertyId, isSaving, saveFailed, onChange
               name="longitude"
               label="Longitud"
               type="text"
-              inputMode="decimal"
+              inputMode="text"
               autoComplete="off"
+              autoCapitalize="off"
+              placeholder="Ej. -105.2253"
               value={form.longitude}
               onChange={onChange}
               error={errors.longitude}
-              hint="Opcional. Si las escribes, van juntas."
+              hint="Opcional. Si las escribes, van juntas. En México la longitud es negativa (lleva «-»)."
               disabled={disabled}
             />
           </div>
@@ -211,6 +225,8 @@ function LocationForm({ form, errors, propertyId, isSaving, saveFailed, onChange
             {saveButtonLabel(isSaving, saveFailed)}
           </Button>
         </div>
+
+        {children && <div className="mt-6 flex flex-col gap-4">{children}</div>}
       </Card>
     </form>
   );
@@ -282,6 +298,16 @@ export default function PropertyLocationPage() {
 
   function handleChange(event) {
     const { name, value } = event.target;
+    // Pegar «20.6534, -105.2253» (como lo copia Google Maps) en cualquiera de los dos campos
+    // llena latitud y longitud a la vez.
+    const pair = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(value);
+    if ((name === 'latitude' || name === 'longitude') && pair) {
+      setForm((current) => ({ ...current, latitude: pair[1], longitude: pair[2] }));
+      setErrors((current) => ({ ...current, latitude: '', longitude: '' }));
+      setSuccessMessage('');
+      setSaveError('');
+      return;
+    }
     setForm((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: '' }));
     setSuccessMessage('');
@@ -303,13 +329,26 @@ export default function PropertyLocationPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     if (isSaving) return;
+    const formElement = event.currentTarget;
 
     setSaveError('');
     setSuccessMessage('');
 
     const found = validateLocationForm(form);
     setErrors(found);
-    if (Object.keys(found).length > 0 || !isDirty) return;
+    if (Object.keys(found).length > 0) {
+      focusFirstInvalid(formElement);
+      return;
+    }
+    // Sin cambios no hay nada que enviar, pero el usuario no debe quedarse sin respuesta.
+    if (!isDirty) {
+      setSuccessMessage(
+        location
+          ? 'La ubicación ya está guardada.'
+          : 'Escribe la dirección o elige el punto en el mapa.',
+      );
+      return;
+    }
 
     try {
       setIsSaving(true);
@@ -331,6 +370,7 @@ export default function PropertyLocationPage() {
           if (item.field in EMPTY_LOCATION_FORM) backendErrors[item.field] = item.message;
         }
         setErrors((current) => ({ ...current, ...backendErrors }));
+        focusFirstInvalid(formElement);
       }
       setSaveError(error.details?.message ?? error.message);
     } finally {
@@ -370,20 +410,7 @@ export default function PropertyLocationPage() {
 
       {view === 'ready' && (
         <div className="flex flex-col gap-6">
-          {successMessage && (
-            <Alert variant="success" onClose={() => setSuccessMessage('')}>
-              {successMessage}
-            </Alert>
-          )}
-
-          {saveError && (
-            <Alert variant="error" title="No se pudo guardar la ubicación">
-              <p>{saveError}</p>
-              <p className="mt-1">Lo que escribiste sigue en pantalla; puedes corregirlo e intentarlo de nuevo.</p>
-            </Alert>
-          )}
-
-          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
             <LocationForm
               propertyId={id}
               form={form}
@@ -392,7 +419,20 @@ export default function PropertyLocationPage() {
               saveFailed={Boolean(saveError)}
               onChange={handleChange}
               onSubmit={handleSubmit}
-            />
+            >
+              {saveError && (
+                <Alert variant="error" title="No se pudo guardar la ubicación">
+                  <p>{saveError}</p>
+                  <p className="mt-1">
+                    Lo que escribiste sigue en pantalla; puedes corregirlo e intentarlo de nuevo.
+                  </p>
+                </Alert>
+              )}
+              {successMessage && location && (
+                <StepSaved message={successMessage} current="location" propertyId={id} />
+              )}
+              {successMessage && !location && <Alert variant="info">{successMessage}</Alert>}
+            </LocationForm>
 
             <LocationMapPanel
               location={location}
