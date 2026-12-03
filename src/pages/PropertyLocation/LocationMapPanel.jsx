@@ -7,7 +7,7 @@ import {
   loadLeaflet,
   PROPERTY_ZOOM,
   propertyPinIcon,
-  TILE_ATTRIBUTION,
+  TILE_OPTIONS,
   TILE_URL,
 } from '@/utils/mapConfig';
 import { parseMapPoint } from '@/utils/propertyLocation';
@@ -60,9 +60,7 @@ export default function LocationMapPanel({ location, point, onPick, disabled = f
           zoom: start ? PROPERTY_ZOOM : 12,
           scrollWheelZoom: false,
         });
-        const tiles = L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(
-          map,
-        );
+        const tiles = L.tileLayer(TILE_URL, TILE_OPTIONS).addTo(map);
         let failedTiles = 0;
         tiles.on('tileerror', () => {
           failedTiles += 1;

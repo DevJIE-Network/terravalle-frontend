@@ -1,11 +1,37 @@
 /*
- * Configuración común de los mapas (OpenStreetMap con Leaflet): capa de calles,
+ * Configuración común de los mapas (Leaflet con datos de OpenStreetMap): capa de calles,
  * atribución y el marcador con los colores de TerraValle.
+ *
+ * Con VITE_MAP_TILES_KEY se usa la capa Voyager de CARTO (llave gratuita para uso no
+ * comercial). Sin llave se usa el servidor comunitario de OpenStreetMap, que puede
+ * bloquear sitios publicados; sirve para desarrollo local.
  */
 
-export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-export const TILE_ATTRIBUTION =
+const OSM_LINK =
   '&copy; <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>';
+const CARTO_KEY = (import.meta.env.VITE_MAP_TILES_KEY ?? '').trim();
+
+export const TILE_PROVIDER = CARTO_KEY ? 'carto' : 'osm';
+
+export const TILE_URL = CARTO_KEY
+  ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${encodeURIComponent(CARTO_KEY)}`
+  : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+export const TILE_ATTRIBUTION = CARTO_KEY
+  ? `${OSM_LINK} &copy; <a href="https://carto.com/attributions">CARTO</a>`
+  : OSM_LINK;
+
+/** Crédito en texto plano para mostrar debajo del mapa. */
+export const TILE_CREDIT = CARTO_KEY
+  ? '© colaboradores de OpenStreetMap · © CARTO'
+  : '© colaboradores de OpenStreetMap';
+
+/** Opciones de la capa: los servidores de mapas exigen identificar el sitio (Referer). */
+export const TILE_OPTIONS = {
+  maxZoom: 19,
+  attribution: TILE_ATTRIBUTION,
+  referrerPolicy: 'strict-origin-when-cross-origin',
+};
 
 /** Centro por defecto (Puerto Vallarta) cuando todavía no hay un punto. */
 export const DEFAULT_CENTER = [20.6534, -105.2253];
