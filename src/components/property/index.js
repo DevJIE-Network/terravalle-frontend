@@ -8,3 +8,4 @@ export { default as PublishSteps } from './PublishSteps';
 export { default as PropertyMap } from './PropertyMap';
 export { default as RecenterButton } from './RecenterButton';
 export { default as NearbyIcon } from './NearbyIcon';
+export { default as StepSaved } from './StepSaved';

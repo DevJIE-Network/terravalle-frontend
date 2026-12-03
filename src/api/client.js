@@ -41,7 +41,8 @@ client.interceptors.request.use((config) => {
 /* ------------------------------------------------------------------ */
 const ERROR_MESSAGES = {
   network: 'No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.',
-  timeout: 'El servidor tardó demasiado en responder. Intenta de nuevo en unos momentos.',
+  timeout:
+    'El servidor está tardando en responder (puede estar iniciando). Espera unos segundos e intenta de nuevo; lo que escribiste no se pierde.',
   400: 'Los datos enviados no son válidos. Revisa la información e intenta de nuevo.',
   401: 'Tu sesión expiró o no es válida. Inicia sesión nuevamente.',
   403: 'No tienes permiso para realizar esta acción.',
@@ -79,9 +80,27 @@ function backendMessageOf(body) {
   return typeof body?.message === 'string' && body.message.trim() ? body.message.trim() : null;
 }
 
+/** Tiempo extra para el reintento: el servidor puede tardar en «despertar» tras estar inactivo. */
+const RETRY_TIMEOUT_MS = 30000;
+
+/**
+ * Las consultas (GET) que se quedan sin respuesta se reintentan una vez, con más tiempo:
+ * cuando el servidor de Azure lleva un rato sin uso, la primera petición tarda en arrancarlo.
+ * Las que guardan datos (POST, PUT, PATCH, DELETE) no se repiten solas para no duplicar nada.
+ */
+function shouldRetry(error) {
+  const config = error.config;
+  if (!config || config.retried || error.response) return false;
+  if ((config.method ?? 'get').toLowerCase() !== 'get') return false;
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
 client.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (shouldRetry(error)) {
+      return client.request({ ...error.config, retried: true, timeout: RETRY_TIMEOUT_MS });
+    }
     const status = error.response?.status ?? null;
     const body = error.response?.data ?? null;
     const backendMessage = backendMessageOf(body);

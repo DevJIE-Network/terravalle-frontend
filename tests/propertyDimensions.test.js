@@ -53,10 +53,10 @@ describe('HU-021 · validateDimensions', () => {
     expect(errors).toEqual({});
   });
 
-  it('CA3: con construcción los campos de edificación son obligatorios', () => {
+  it('CA3: con construcción los campos de edificación son obligatorios (estacionamientos es opcional)', () => {
     const { errors } = validateDimensions({ ...EMPTY_FORM, ...LAND, hasConstruction: 'yes' });
     expect(Object.keys(errors).sort()).toEqual(
-      ['age', 'bathrooms', 'bedrooms', 'builtArea', 'condition', 'floors', 'parkingSpaces'].sort(),
+      ['age', 'bathrooms', 'bedrooms', 'builtArea', 'condition', 'floors'].sort(),
     );
   });
 
@@ -98,7 +98,7 @@ describe('HU-021 · validateDimensions', () => {
   });
 
   it('avisa (sin bloquear) cuando frente × fondo no coincide con la superficie', () => {
-    const { errors, warnings } = validateDimensions(terrain({ landArea: '1000' }));
+    const { errors, warnings } = validateDimensions(terrain({ landArea: '150' }));
     expect(errors).toEqual({});
     expect(warnings).toHaveLength(1);
   });
@@ -107,6 +107,20 @@ describe('HU-021 · validateDimensions', () => {
     const { errors, warnings } = validateDimensions(house({ builtArea: '900' }));
     expect(errors).toEqual({});
     expect(warnings.some((text) => text.includes('superficie construida'))).toBe(true);
+  });
+
+  it('bloquea cuando frente × fondo es 10 veces distinto de la superficie', () => {
+    const { errors, warnings } = validateDimensions(
+      terrain({ landArea: '5000', frontage: '5000', depth: '5000' }),
+    );
+    expect(errors.depth).toMatch(/no pueden ser tan distintos/);
+    expect(errors.frontage).toBeTruthy();
+    expect(warnings).toEqual([]);
+  });
+
+  it('bloquea una superficie mayor que frente × fondo (misma regla que la API)', () => {
+    const { errors } = validateDimensions(terrain({ landArea: '1000' }));
+    expect(errors.landArea).toMatch(/no puede ser mayor que el frente por el fondo \(250 m²\)/);
   });
 
   it('no avisa con datos consistentes', () => {

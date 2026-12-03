@@ -214,8 +214,12 @@ describe('HU-009 CA4 · Precio final de publicación', () => {
     expect(await screen.findByText('Precio de publicación actualizado.')).toBeInTheDocument();
     expect(money('1,650,000').length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
-    expect(screen.queryByText('Precio de publicación actualizado.')).not.toBeInTheDocument();
+    // Es el último paso: después de guardar, el usuario ve a dónde seguir.
+    expect(screen.getByRole('link', { name: 'Ver vista previa' })).toHaveAttribute(
+      'href',
+      '/mis-propiedades/7/vista-previa',
+    );
+    expect(screen.getByRole('link', { name: 'Ir a mis propiedades' })).toBeInTheDocument();
   });
 
   it('puede usar el valor estimado como precio o dejarlo sin definir', async () => {

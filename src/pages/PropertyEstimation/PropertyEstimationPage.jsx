@@ -11,6 +11,7 @@ import {
   uniqueMissingLinks,
 } from '@/utils/propertyEstimation';
 import PublishSteps from '@/components/property/PublishSteps';
+import StepSaved from '@/components/property/StepSaved';
 
 const DISCLAIMER_FALLBACK =
   'Estimación orientativa generada automáticamente. No es un avalúo oficial ni garantiza el precio de venta; el precio final de publicación lo decide el vendedor.';
@@ -420,7 +421,7 @@ export default function PropertyEstimationPage() {
       )}
 
       {status === 'ready' && (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
           <div className="flex flex-col gap-6 lg:col-span-2">
             <Card>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -488,17 +489,15 @@ export default function PropertyEstimationPage() {
           </div>
 
           <aside className="flex flex-col gap-4">
-            {successMessage && (
-              <Alert variant="success" onClose={() => setSuccessMessage('')}>
-                {successMessage}
-              </Alert>
-            )}
             <PublicationPriceCard
               key={priceToInput(property.publicationPrice)}
               property={property}
               suggestedValue={latest?.estimatedValue ?? null}
               onSaved={handlePriceSaved}
             />
+            {successMessage && (
+              <StepSaved message={successMessage} current="estimation" propertyId={id} />
+            )}
             <EstimationHistory estimations={estimations} />
           </aside>
         </div>
