@@ -15,6 +15,8 @@ import {
   hasCoordinates,
   isUnavailableError,
   mapEmbedUrl,
+  sortNearbyByDistance,
+  travelTimeLabel,
 } from '@/utils/propertyDetail';
 
 describe('utilidades de la ficha pública', () => {
@@ -133,5 +135,25 @@ describe('servicios de la ficha pública y favoritos', () => {
     await removeFavorite('7');
     expect(post).toHaveBeenCalledWith('/favorites/7');
     expect(del).toHaveBeenCalledWith('/favorites/7');
+  });
+});
+
+describe('lugares cercanos: orden y tiempo aproximado', () => {
+  it('travelTimeLabel calcula a pie hasta 1.5 km y en auto después', () => {
+    expect(travelTimeLabel(120)).toBe('≈ 2 min a pie');
+    expect(travelTimeLabel(30)).toBe('≈ 1 min a pie');
+    expect(travelTimeLabel(1500)).toBe('≈ 19 min a pie');
+    expect(travelTimeLabel(2400)).toBe('≈ 5 min en auto');
+    expect(travelTimeLabel(null)).toBeNull();
+  });
+
+  it('sortNearbyByDistance ordena del más cercano y deja al final los que no tienen distancia', () => {
+    const places = [
+      { id: 1, approximateDistanceM: 900 },
+      { id: 2, approximateDistanceM: null },
+      { id: 3, approximateDistanceM: 120 },
+    ];
+    expect(sortNearbyByDistance(places).map((place) => place.id)).toEqual([3, 1, 2]);
+    expect(places[0].id).toBe(1);
   });
 });

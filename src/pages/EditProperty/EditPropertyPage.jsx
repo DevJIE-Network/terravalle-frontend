@@ -21,7 +21,9 @@ import {
   toChanges,
   validateEditForm,
 } from '@/utils/propertyEdit';
+import { formatPricePreview } from '@/utils/propertyRules';
 import StatusBadge from '@/pages/MyProperties/StatusBadge';
+import PublishSteps from '@/components/property/PublishSteps';
 
 const EDITABLE_FIELDS = ['title', 'propertyTypeId', 'description', 'publicationPrice'];
 
@@ -219,6 +221,8 @@ export default function EditPropertyPage() {
         }
       />
 
+      <PublishSteps current="general" propertyId={id} />
+
       {view === 'loading' && <Loader label="Cargando la propiedad..." className="py-16" />}
 
       {view === 'error' && (
@@ -342,7 +346,11 @@ export default function EditPropertyPage() {
                   value={form.publicationPrice}
                   onChange={handleChange}
                   error={errors.publicationPrice}
-                  hint="Déjalo vacío si aún no defines el precio."
+                  hint={
+                    formatPricePreview(form.publicationPrice)
+                      ? `Se publicará como ${formatPricePreview(form.publicationPrice)}.`
+                      : 'Puedes escribirlo con o sin comas. Déjalo vacío si aún no lo defines.'
+                  }
                   disabled={disabled}
                 />
               </div>

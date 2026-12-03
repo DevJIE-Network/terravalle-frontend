@@ -1,35 +1,177 @@
+import { useEffect, useRef, useState } from 'react';
 import Card from '@/components/ui/Card';
+import { useOnlineStatus } from '@/hooks';
+import RecenterButton from '@/components/property/RecenterButton';
+import {
+  DEFAULT_CENTER,
+  loadLeaflet,
+  PROPERTY_ZOOM,
+  propertyPinIcon,
+  TILE_ATTRIBUTION,
+  TILE_URL,
+} from '@/utils/mapConfig';
+import { parseMapPoint } from '@/utils/propertyLocation';
 
 /**
- * HU-023 · Panel de mapa.
+ * Mapa interactivo de OpenStreetMap (Leaflet) para ver y ajustar el punto de la propiedad.
  *
- * El proyecto todavía NO tiene proveedor de mapas (Google Maps, Mapbox, Leaflet):
- * mientras eso no exista se muestra un bloque informativo y nunca se pide API key.
- * La ausencia del mapa NO impide guardar la ubicación.
- *
- * Punto de integración futura: reemplazar el marcador (`MapViewPlaceholder`)
- * por el componente del proveedor que se incorpore, pasándole
- * `location.latitude` / `location.longitude` como punto inicial.
+ * - Clic en el mapa o arrastrar el marcador actualiza latitud y longitud del formulario.
+ * - Leaflet se carga solo cuando se abre esta pantalla, para no pesar en el resto de la app.
+ * - Sin conexión (o si el mapa no carga) la ubicación se puede capturar a mano.
  *
  * @param {object} props
  * @param {object|null} props.location Ubicación guardada en el backend.
+ * @param {{ latitude: string, longitude: string }} props.point Coordenadas del formulario.
+ * @param {(latitude: number, longitude: number) => void} props.onPick
+ * @param {boolean} [props.disabled]
  */
-export default function LocationMapPanel({ location }) {
-  const hasCoordinates =
-    typeof location?.latitude === 'number' && typeof location?.longitude === 'number';
+export default function LocationMapPanel({ location, point, onPick, disabled = false }) {
+  const online = useOnlineStatus();
+  const [mapError, setMapError] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const markerRef = useRef(null);
+  const leafletRef = useRef(null);
+  const onPickRef = useRef(onPick);
+  const disabledRef = useRef(disabled);
+  useEffect(() => {
+    onPickRef.current = onPick;
+    disabledRef.current = disabled;
+  }, [onPick, disabled]);
+
+  const current = parseMapPoint(point);
   const registeredPlace = buildRegisteredPlace(location);
+  const hasSavedCoordinates =
+    typeof location?.latitude === 'number' && typeof location?.longitude === 'number';
+
+  // Crea el mapa una sola vez (cuando hay conexión).
+  useEffect(() => {
+    if (!online || !containerRef.current || mapRef.current) return undefined;
+    let cancelled = false;
+
+    loadLeaflet()
+      .then((L) => {
+        if (cancelled || !containerRef.current) return;
+        leafletRef.current = L;
+        const start = parseMapPoint(point);
+        const map = L.map(containerRef.current, {
+          center: start ? [start.latitude, start.longitude] : DEFAULT_CENTER,
+          zoom: start ? PROPERTY_ZOOM : 12,
+          scrollWheelZoom: false,
+        });
+        const tiles = L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(
+          map,
+        );
+        let failedTiles = 0;
+        tiles.on('tileerror', () => {
+          failedTiles += 1;
+          if (failedTiles > 6) setMapError(true);
+        });
+        map.on('click', (event) => {
+          if (disabledRef.current) return;
+          onPickRef.current?.(event.latlng.lat, event.latlng.lng);
+        });
+        mapRef.current = map;
+        setMapReady(true);
+        // El contenedor puede cambiar de tamaño al terminar de pintar la página.
+        setTimeout(() => map.invalidateSize(), 0);
+      })
+      .catch(() => !cancelled && setMapError(true));
+
+    return () => {
+      cancelled = true;
+    };
+    // Solo al montar o al recuperar la conexión; el punto se sincroniza en el efecto de abajo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
+
+  // Destruye el mapa al salir de la pantalla.
+  useEffect(
+    () => () => {
+      mapRef.current?.remove();
+      mapRef.current = null;
+      markerRef.current = null;
+    },
+    [],
+  );
+
+  // Coloca o mueve el marcador cuando cambian las coordenadas del formulario.
+  const latitude = current?.latitude;
+  const longitude = current?.longitude;
+  useEffect(() => {
+    const L = leafletRef.current;
+    const map = mapRef.current;
+    if (!L || !map) return;
+    if (latitude === undefined) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      return;
+    }
+    const position = [latitude, longitude];
+    if (markerRef.current) {
+      markerRef.current.setLatLng(position);
+    } else {
+      markerRef.current = L.marker(position, {
+        icon: propertyPinIcon(L),
+        draggable: true,
+        keyboard: false,
+        title: 'Ubicación de la propiedad',
+      }).addTo(map);
+      markerRef.current.on('dragend', (event) => {
+        const { lat, lng } = event.target.getLatLng();
+        onPickRef.current?.(lat, lng);
+      });
+      map.setView(position, Math.max(map.getZoom(), PROPERTY_ZOOM));
+    }
+    if (!map.getBounds().contains(position)) map.panTo(position);
+  }, [latitude, longitude, mapReady]);
+
+  const showMap = online && !mapError;
 
   return (
-    <Card title="Vista del mapa">
-      <MapViewPlaceholder />
+    <Card title="Mapa">
+      {showMap ? (
+        <div className="relative">
+          <div
+            ref={containerRef}
+            role="region"
+            aria-label="Mapa de la ubicación"
+            className="bg-surface-muted relative z-0 h-72 overflow-hidden rounded-lg border border-stone-200 sm:h-80"
+          />
+          <RecenterButton
+            disabled={!current}
+            onClick={() => {
+              if (current) {
+                mapRef.current?.setView([current.latitude, current.longitude], PROPERTY_ZOOM);
+              }
+            }}
+          />
+        </div>
+      ) : (
+        <div
+          role="note"
+          className="bg-surface-muted flex min-h-56 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-stone-300 px-6 text-center"
+        >
+          <p className="text-ink text-sm font-semibold">
+            {online ? 'No se pudo cargar el mapa.' : 'El mapa requiere conexión a Internet.'}
+          </p>
+          <p className="text-ink-muted text-sm">
+            Puedes escribir la latitud y la longitud en el formulario.
+          </p>
+        </div>
+      )}
 
-      {registeredPlace && (
+      {showMap && (
         <p className="text-ink-muted mt-3 text-sm">
-          {registeredPlace}
+          Haz clic en el mapa para colocar el punto o arrastra el marcador para ajustarlo. Las
+          coordenadas se llenan solas; recuerda guardar. «Reubicar» regresa el mapa al punto.
         </p>
       )}
 
-      {hasCoordinates && (
+      {registeredPlace && <p className="text-ink-muted mt-3 text-sm">{registeredPlace}</p>}
+
+      {hasSavedCoordinates && (
         <dl className="mt-3 flex flex-col gap-1 text-sm">
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-ink-muted">Coordenadas registradas</dt>
@@ -39,10 +181,6 @@ export default function LocationMapPanel({ location }) {
           </div>
         </dl>
       )}
-
-      <p className="text-ink-muted mt-3 text-xs">
-        Cuando el mapa esté disponible podrás ajustar el punto directamente aquí.
-      </p>
     </Card>
   );
 }
@@ -53,38 +191,4 @@ function buildRegisteredPlace(location) {
   const parts = [location.municipality, location.state].filter(Boolean);
   if (parts.length > 0) return parts.join(', ');
   return location.formattedAddress ?? null;
-}
-
-/** Bloque que dice con claridad que aún no hay mapa (mismo diseño que el resto de TerraValle). */
-function MapViewPlaceholder() {
-  return (
-    <div
-      role="note"
-      aria-label="Estado del mapa"
-      className="bg-surface-muted flex min-h-56 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-stone-300 px-6 text-center"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="text-stone-400 size-10"
-        aria-hidden="true"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-        />
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"
-        />
-      </svg>
-      <p className="text-ink text-sm font-semibold">
-        Mapa no disponible actualmente. Puedes registrar la ubicación manualmente.
-      </p>
-    </div>
-  );
 }

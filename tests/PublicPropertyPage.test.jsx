@@ -143,11 +143,16 @@ describe('Ficha pública de una propiedad', () => {
     expect(screen.getByRole('heading', { name: 'Servicios disponibles' })).toBeInTheDocument();
     expect(screen.getByText('Agua potable')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ubicación y alrededores' })).toBeInTheDocument();
-    expect(screen.getByTitle(/Mapa de la ubicación/)).toHaveAttribute(
-      'src',
+    expect(screen.getByRole('region', { name: /Mapa de la ubicación/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reubicar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Abrir mapa completo' })).toHaveAttribute(
+      'href',
       expect.stringContaining('openstreetmap.org'),
     );
-    expect(screen.getByText('Plaza Marina')).toBeInTheDocument();
+    // Del más cercano al más lejano, con el tiempo aproximado para llegar.
+    expect(screen.getByText(/Lo más cercano:/)).toHaveTextContent('Plaza Marina, ≈ 4 min a pie.');
+    expect(screen.getByText('≈ 5 min en auto')).toBeInTheDocument();
+    expect(screen.getAllByText('Plaza Marina').length).toBeGreaterThan(0);
     expect(screen.getByText(/350 m/)).toBeInTheDocument();
     expect(screen.getByText(/2\.4 km/)).toBeInTheDocument();
   });

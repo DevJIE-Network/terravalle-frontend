@@ -29,6 +29,7 @@ export const ROUTES = {
   PROPERTY_SERVICES: '/mis-propiedades/:id/servicios',
   PROPERTY_LOCATION: '/mis-propiedades/:id/ubicacion',
   PROPERTY_EDIT: '/mis-propiedades/:id/editar',
+  PROPERTY_PREVIEW: '/mis-propiedades/:id/vista-previa',
   FAVORITES: '/favoritos',
   PROFILE: '/perfil',
   NOT_FOUND: '/404',
@@ -80,6 +81,16 @@ export function buildPropertyLocationPath(propertyId) {
 }
 
 /**
+ * Ruta de la vista previa de una propiedad propia (así la verían los compradores).
+ * @example buildPropertyPreviewPath(7) // "/mis-propiedades/7/vista-previa"
+ * @param {string|number} propertyId
+ * @returns {string}
+ */
+export function buildPropertyPreviewPath(propertyId) {
+  return ROUTES.PROPERTY_PREVIEW.replace(':id', encodeURIComponent(String(propertyId)));
+}
+
+/**
  * Ruta de la edición de los datos generales de una propiedad (HU-024).
  * @example buildPropertyEditPath(7) // "/mis-propiedades/7/editar"
  * @param {string|number} propertyId
@@ -123,6 +134,7 @@ export const GUEST_NAV_LINKS = [
 
 /** Opciones del menú para usuarios autenticados ("Cerrar sesión" se agrega en el Navbar). */
 export const AUTH_NAV_LINKS = [
+  { to: ROUTES.CATALOG, label: 'Catálogo' },
   { to: ROUTES.MY_PROPERTIES, label: 'Mis propiedades' },
   { to: ROUTES.FAVORITES, label: 'Favoritos' },
   { to: ROUTES.PROFILE, label: 'Perfil' },
