@@ -12,6 +12,7 @@ import {
   sortNearbyByDistance,
   travelTimeLabel,
 } from '@/utils/propertyDetail';
+import { TILE_CREDIT } from '@/utils/mapConfig';
 import { serviceIconName } from '@/utils/propertyServices';
 
 /** Contenedor de cada bloque de la ficha. */
@@ -192,7 +193,7 @@ export function LocationSection({ property, distanceNote, showMap = true }) {
               title={property.title}
             />
             <p className="bg-surface text-ink-muted flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs">
-              <span>© colaboradores de OpenStreetMap</span>
+              <span>{TILE_CREDIT}</span>
               <a
                 href={mapLinkUrl(property.location)}
                 target="_blank"
