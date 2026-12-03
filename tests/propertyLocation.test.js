@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatCoordinate,
+  parseMapPoint,
   EMPTY_LOCATION_FORM,
   formatApproxDistance,
   formFromLocation,
@@ -198,5 +200,22 @@ describe('punto cercano', () => {
       .toEqual({ approximateDistanceM: 'La distancia no puede ser negativa.' });
     expect(validateNearbyPlaceForm({ categoryId: '1', name: 'Escuela', approximateDistanceM: '650' }))
       .toEqual({});
+  });
+});
+
+describe('coordenadas del mapa', () => {
+  it('parseMapPoint acepta texto válido y rechaza vacíos o fuera de rango', () => {
+    expect(parseMapPoint({ latitude: '20.6534', longitude: '-105.2253' })).toEqual({
+      latitude: 20.6534,
+      longitude: -105.2253,
+    });
+    expect(parseMapPoint({ latitude: '', longitude: '-105' })).toBeNull();
+    expect(parseMapPoint({ latitude: 'x', longitude: '1' })).toBeNull();
+    expect(parseMapPoint({ latitude: '91', longitude: '1' })).toBeNull();
+    expect(parseMapPoint(null)).toBeNull();
+  });
+
+  it('formatCoordinate deja 6 decimales', () => {
+    expect(formatCoordinate(20.65341234)).toBe('20.653412');
   });
 });

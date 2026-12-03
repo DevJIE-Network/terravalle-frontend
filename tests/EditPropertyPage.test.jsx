@@ -16,7 +16,7 @@ const PROPERTY = {
   id: '7',
   title: 'Casa en Tula',
   propertyTypeId: 2,
-  description: 'Bonita casa',
+  description: 'Bonita casa con jardín y cochera',
   publicationPrice: 1500000,
   status: 'draft',
 };
@@ -53,7 +53,7 @@ describe('HU-024 · Edición de una propiedad propia', () => {
     expect(api.getMyProperty).toHaveBeenCalledWith('7');
     expect(field('Título de la publicación')).toHaveValue('Casa en Tula');
     expect(field('Tipo de propiedad')).toHaveValue('2');
-    expect(field('Descripción')).toHaveValue('Bonita casa');
+    expect(field('Descripción')).toHaveValue('Bonita casa con jardín y cochera');
     expect(field('Precio de publicación (MXN)')).toHaveValue('1500000');
     expect(screen.getByText('Datos vigentes')).toBeInTheDocument();
     expect(screen.getByText('Borrador')).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe('HU-024 · Edición de una propiedad propia', () => {
       publicationPrice: 1600000,
     });
     expect(screen.getByText(/«Casa renovada»/)).toBeInTheDocument();
-    expect(screen.getByText(/1,600,000/)).toBeInTheDocument();
+    expect(screen.getByText(/Se publicará como/)).toHaveTextContent('1,600,000');
     expect(saveButton()).toBeDisabled();
   });
 

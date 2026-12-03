@@ -14,6 +14,32 @@ export function formatSquareMeters(value) {
     : null;
 }
 
+const WALK_METERS_PER_MIN = 80; // ≈ 5 km/h
+const DRIVE_METERS_PER_MIN = 500; // ≈ 30 km/h en ciudad
+const WALKING_LIMIT_M = 1500;
+
+/**
+ * Tiempo aproximado para llegar: a pie hasta 1.5 km y en auto a partir de ahí.
+ * @returns {string|null} «≈ 4 min a pie», «≈ 5 min en auto» o null si no hay distancia.
+ */
+export function travelTimeLabel(meters) {
+  if (!isPresent(meters) || !Number.isFinite(Number(meters))) return null;
+  const value = Number(meters);
+  if (value <= WALKING_LIMIT_M) {
+    return `≈ ${Math.max(1, Math.round(value / WALK_METERS_PER_MIN))} min a pie`;
+  }
+  return `≈ ${Math.max(1, Math.round(value / DRIVE_METERS_PER_MIN))} min en auto`;
+}
+
+/** Lugares cercanos del más próximo al más lejano (los que no tienen distancia, al final). */
+export function sortNearbyByDistance(places) {
+  const distance = (place) =>
+    isPresent(place?.approximateDistanceM) && Number.isFinite(Number(place.approximateDistanceM))
+      ? Number(place.approximateDistanceM)
+      : Number.POSITIVE_INFINITY;
+  return [...(places ?? [])].sort((a, b) => distance(a) - distance(b));
+}
+
 /** Distancias siempre rotuladas como aproximadas: "≈ 350 m", "≈ 2.1 km". */
 export function formatApproxDistance(meters) {
   if (!isPresent(meters) || !Number.isFinite(Number(meters))) return 'Distancia no registrada';
@@ -83,6 +109,30 @@ export function constructionRows(construction) {
   ]
     .filter(([, value]) => value)
     .map(([label, value]) => ({ label, value }));
+}
+
+/**
+ * Datos clave para el encabezado de la ficha, solo los que existen.
+ * @returns {Array<{ label: string, value: string }>}
+ */
+export function keyFacts(property) {
+  const land = property?.dimensions ?? {};
+  const built = property?.construction ?? {};
+  const count = (value, one, many) =>
+    isPresent(value)
+      ? { value: numberFormat.format(Number(value)), label: Number(value) === 1 ? one : many }
+      : null;
+  const area = (value, label) =>
+    isPresent(value) && Number.isFinite(Number(value))
+      ? { value: formatSquareMeters(value), label }
+      : null;
+  return [
+    area(land.landArea, 'de terreno'),
+    area(built.builtArea, 'construidos'),
+    count(built.bedrooms, 'recámara', 'recámaras'),
+    count(built.bathrooms, 'baño', 'baños'),
+    count(built.parkingSpaces, 'estacionamiento', 'estacionamientos'),
+  ].filter(Boolean);
 }
 
 /** Fotos con URL utilizable, la principal primero. */

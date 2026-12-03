@@ -21,6 +21,7 @@ import {
   ProfilePage,
   PropertyDimensionsPage,
   PropertyEstimationPage,
+  PropertyPreviewPage,
   PropertyLocationPage,
   PropertyServicesPage,
   PublicPropertyPage,
@@ -92,6 +93,8 @@ const router = createBrowserRouter(
             <Route path={ROUTES.PROPERTY_LOCATION} element={<PropertyLocationPage />} />
 
             <Route path={ROUTES.PROPERTY_ESTIMATION} element={<PropertyEstimationPage />} />
+
+            <Route path={ROUTES.PROPERTY_PREVIEW} element={<PropertyPreviewPage />} />
 
             <Route path={ROUTES.FAVORITES} element={<FavoritesPage />} />
 

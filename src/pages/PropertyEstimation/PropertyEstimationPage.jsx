@@ -10,6 +10,7 @@ import {
   modelLabel,
   uniqueMissingLinks,
 } from '@/utils/propertyEstimation';
+import PublishSteps from '@/components/property/PublishSteps';
 
 const DISCLAIMER_FALLBACK =
   'Estimación orientativa generada automáticamente. No es un avalúo oficial ni garantiza el precio de venta; el precio final de publicación lo decide el vendedor.';
@@ -405,6 +406,8 @@ export default function PropertyEstimationPage() {
           </Button>
         }
       />
+
+      <PublishSteps current="estimation" propertyId={id} />
 
       {status === 'loading' && <Loader label="Cargando la propiedad..." className="py-16" />}
 

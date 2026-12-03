@@ -10,7 +10,7 @@ import {
 const VALID = {
   title: 'Casa en Tula',
   propertyTypeId: '2',
-  description: 'Bonita casa',
+  description: 'Bonita casa con jardín y cochera',
   publicationPrice: '1500000',
 };
 
@@ -56,19 +56,28 @@ describe('HU-024 · validateEditForm (reglas de HU-008)', () => {
     );
   });
 
-  it('el precio: vacío es válido; negativo, no numérico o con más de 2 decimales no', () => {
+  it('el precio: vacío es válido; cero, negativo, no numérico o con más de 2 decimales no', () => {
     expect(validateEditForm({ ...VALID, publicationPrice: '' })).toEqual({});
-    expect(validateEditForm({ ...VALID, publicationPrice: '0' })).toEqual({});
     expect(validateEditForm({ ...VALID, publicationPrice: '10.50' })).toEqual({});
+    expect(validateEditForm({ ...VALID, publicationPrice: '$4,500,000' })).toEqual({});
+    expect(validateEditForm({ ...VALID, publicationPrice: '0' }).publicationPrice).toMatch(
+      /mayor a 0/,
+    );
     expect(validateEditForm({ ...VALID, publicationPrice: '-5' }).publicationPrice).toMatch(
       /negativo/,
     );
     expect(validateEditForm({ ...VALID, publicationPrice: 'abc' }).publicationPrice).toMatch(
-      /válido/,
+      /solo con números/,
     );
     expect(validateEditForm({ ...VALID, publicationPrice: '10.999' }).publicationPrice).toMatch(
-      /2 decimales/,
+      /dos decimales/,
     );
+  });
+
+  it('el título necesita letras y la descripción, si se escribe, al menos 20 caracteres', () => {
+    expect(validateEditForm({ ...VALID, title: '12345' }).title).toMatch(/con palabras/);
+    expect(validateEditForm({ ...VALID, description: 'Corta' }).description).toMatch(/20 caracteres/);
+    expect(validateEditForm({ ...VALID, description: '' }).description).toBeUndefined();
   });
 });
 

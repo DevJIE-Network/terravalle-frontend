@@ -115,7 +115,7 @@ describe('consulta sin conexión de fichas ya abiertas', () => {
     expect(screen.getByRole('button', { name: 'Contactar vendedor' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Guardar en favoritos/ })).toBeDisabled();
     expect(screen.getByText('El mapa requiere conexión a Internet.')).toBeInTheDocument();
-    expect(screen.queryByTitle(/Mapa de la ubicación/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /Mapa de la ubicación/ })).not.toBeInTheDocument();
   });
 
   it('informa que una ficha nunca abierta requiere conexión', async () => {

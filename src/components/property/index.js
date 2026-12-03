@@ -4,3 +4,7 @@ export { default as HeartIcon } from './HeartIcon';
 export { default as PhotoUploader } from './PhotoUploader';
 export { default as PublicPropertyCard } from './PublicPropertyCard';
 export { default as PropertyCardSkeleton } from './PropertyCardSkeleton';
+export { default as PublishSteps } from './PublishSteps';
+export { default as PropertyMap } from './PropertyMap';
+export { default as RecenterButton } from './RecenterButton';
+export { default as NearbyIcon } from './NearbyIcon';

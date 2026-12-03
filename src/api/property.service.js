@@ -60,6 +60,17 @@ export async function getPublicProperty(propertyId) {
 }
 
 /**
+ * Vista previa de una propiedad propia: la misma ficha que ven los compradores, más su
+ * `status`, aunque sea borrador o esté inactiva.
+ * @param {string|number} propertyId
+ * @returns {Promise<{ property: object, notes: object }>}
+ */
+export async function getOwnPropertyPreview(propertyId) {
+  const { data } = await client.get(`/properties/mine/${propertyId}/preview`);
+  return { property: data.property, notes: data.notes ?? {} };
+}
+
+/**
  * Medio de contacto que el vendedor habilitó para una propiedad activa.
  * @param {string|number} propertyId
  * @returns {Promise<{ type: 'phone'|'whatsapp'|'email', value: string }>}

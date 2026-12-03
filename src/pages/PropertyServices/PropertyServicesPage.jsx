@@ -14,6 +14,7 @@ import {
   toggleService,
 } from '@/utils/propertyServices';
 import ServiceIcon from './ServiceIcon';
+import PublishSteps from '@/components/property/PublishSteps';
 
 /** Errores de carga que no se arreglan reintentando: la propiedad no es del usuario o no existe. */
 const NOT_OWNER_STATUSES = new Set([403, 404]);
@@ -193,6 +194,8 @@ export default function PropertyServicesPage() {
           </Button>
         }
       />
+
+      <PublishSteps current="services" propertyId={id} />
 
       {status === 'loading' && <Loader label="Cargando los servicios..." className="py-16" />}
 

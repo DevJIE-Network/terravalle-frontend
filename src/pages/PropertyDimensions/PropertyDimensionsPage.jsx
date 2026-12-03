@@ -15,6 +15,7 @@ import {
   toDimensionsPayload,
   validateDimensions,
 } from '@/utils/propertyDimensions';
+import PublishSteps from '@/components/property/PublishSteps';
 
 const DISCLAIMER =
   'Los datos que captures son informativos y no sustituyen la documentación oficial (escrituras, planos ni certificaciones de superficie o construcción).';
@@ -314,6 +315,8 @@ export default function PropertyDimensionsPage() {
           </Button>
         }
       />
+
+      <PublishSteps current="dimensions" propertyId={id} />
 
       {status === 'loading' && <Loader label="Cargando la propiedad..." className="py-16" />}
 

@@ -11,13 +11,24 @@ import { cn } from '@/utils/helpers';
  * @param {string} [props.hint] Texto de ayuda bajo el campo (se oculta si hay error).
  * @param {string} [props.id] Id del input; si no se pasa, se genera uno automáticamente.
  * @param {string} [props.className] Clases extra para el contenedor.
+ * @param {boolean} [props.hideLabel] Oculta la etiqueta a la vista (sigue disponible para lectores de pantalla).
  * Cualquier otra prop (name, value, onChange, placeholder, required, ref...) se pasa al <input>.
  *
  * @example
  * <Input label="Correo electrónico" type="email" name="email"
  *        value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
  */
-export default function Input({ label, type = 'text', error, hint, id, className, ...rest }) {
+export default function Input({
+  label,
+  type = 'text',
+  error,
+  hint,
+  id,
+  className,
+  hideLabel = false,
+  leading,
+  ...rest
+}) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const messageId = `${inputId}-message`;
@@ -25,24 +36,35 @@ export default function Input({ label, type = 'text', error, hint, id, className
 
   return (
     <div className={cn('flex w-full flex-col gap-1.5', className)}>
-      <label htmlFor={inputId} className="text-ink text-sm font-medium">
+      <label
+        htmlFor={inputId}
+        className={cn('text-ink text-sm font-medium', hideLabel && 'sr-only')}
+      >
         {label}
       </label>
-      <input
-        id={inputId}
-        type={type}
-        aria-invalid={Boolean(error)}
-        aria-describedby={message ? messageId : undefined}
-        className={cn(
-          'text-ink h-12 w-full rounded-xl border bg-white px-4 text-base shadow-xs transition',
-          'placeholder:text-stone-400 disabled:cursor-not-allowed disabled:bg-stone-100',
-          'focus:ring-4 focus:outline-none',
-          error
-            ? 'border-red-500 focus:ring-red-100'
-            : 'focus:border-primary-500 focus:ring-primary-100 border-stone-300 hover:border-stone-400',
+      <div className="relative">
+        {leading && (
+          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-stone-400">
+            {leading}
+          </span>
         )}
-        {...rest}
-      />
+        <input
+          id={inputId}
+          type={type}
+          aria-invalid={Boolean(error)}
+          aria-describedby={message ? messageId : undefined}
+          className={cn(
+            'text-ink h-12 w-full rounded-xl border bg-white px-4 text-base shadow-xs transition',
+            leading && 'pl-11',
+            'placeholder:text-stone-400 disabled:cursor-not-allowed disabled:bg-stone-100',
+            'focus:ring-4 focus:outline-none',
+            error
+              ? 'border-red-500 focus:ring-red-100'
+              : 'focus:border-primary-500 focus:ring-primary-100 border-stone-300 hover:border-stone-400',
+          )}
+          {...rest}
+        />
+      </div>
       {message && (
         <p
           id={messageId}

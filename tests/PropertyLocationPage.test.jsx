@@ -110,13 +110,12 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     expect(screen.getByText(/una sola ubicación principal/)).toBeInTheDocument();
   });
 
-  it('muestra el bloque de "mapa no disponible" sin pedir API key', async () => {
+  it('muestra el mapa interactivo de OpenStreetMap sin pedir API key', async () => {
     renderPage();
     await ready();
 
-    expect(
-      screen.getByText('Mapa no disponible actualmente. Puedes registrar la ubicación manualmente.'),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Mapa de la ubicación' })).toBeInTheDocument();
+    expect(screen.getByText(/Haz clic en el mapa para colocar el punto/)).toBeInTheDocument();
   });
 
   it('sin coordenadas guardadas no resume el punto (pero nunca impide guardar)', async () => {
@@ -125,9 +124,7 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     await ready();
 
     expect(screen.queryByTestId('coordinates-summary')).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Mapa no disponible actualmente. Puedes registrar la ubicación manualmente.'),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Mapa de la ubicación' })).toBeInTheDocument();
   });
 
   it('muestra el estado vacío cuando no hay puntos cercanos', async () => {

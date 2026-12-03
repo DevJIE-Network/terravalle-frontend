@@ -20,6 +20,7 @@ import {
   LOCATION_DISCLAIMER,
   LOCATION_TEXT_MAX,
   EMPTY_LOCATION_FORM,
+  formatCoordinate,
   formFromLocation,
   locationFormHasChanges,
   toLocationPayload,
@@ -27,6 +28,7 @@ import {
 } from '@/utils/propertyLocation';
 import LocationMapPanel from './LocationMapPanel';
 import NearbyPlacesSection from './NearbyPlacesSection';
+import PublishSteps from '@/components/property/PublishSteps';
 
 /* ------------------------------------------------------------------ */
 /* Formulario de ubicación                                             */
@@ -286,6 +288,18 @@ export default function PropertyLocationPage() {
     setSaveError('');
   }
 
+  /** Punto elegido en el mapa: llena latitud y longitud del formulario. */
+  function handlePick(latitude, longitude) {
+    setForm((current) => ({
+      ...current,
+      latitude: formatCoordinate(latitude),
+      longitude: formatCoordinate(longitude),
+    }));
+    setErrors((current) => ({ ...current, latitude: '', longitude: '' }));
+    setSuccessMessage('');
+    setSaveError('');
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (isSaving) return;
@@ -342,6 +356,8 @@ export default function PropertyLocationPage() {
         }
       />
 
+      <PublishSteps current="location" propertyId={id} />
+
       {view === 'loading' && <Loader label="Cargando la ubicación..." className="py-16" />}
 
       {view === 'error' && (
@@ -378,7 +394,12 @@ export default function PropertyLocationPage() {
               onSubmit={handleSubmit}
             />
 
-            <LocationMapPanel location={location} />
+            <LocationMapPanel
+              location={location}
+              point={{ latitude: form.latitude, longitude: form.longitude }}
+              onPick={handlePick}
+              disabled={isSaving}
+            />
           </div>
 
           <NearbyPlacesSection propertyId={id} />
