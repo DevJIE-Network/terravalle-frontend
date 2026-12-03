@@ -55,9 +55,11 @@ export function propertyPinIcon(L) {
 }
 
 /** Carga Leaflet y su hoja de estilos solo cuando un mapa se muestra. */
-export async function loadLeaflet() {
+const importLeaflet = () => Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
+
+export async function loadLeaflet(importer = importLeaflet) {
   try {
-    const [module] = await Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
+    const [module] = await importer();
     return module.default ?? module;
   } catch (error) {
     // La versión guardada de la app pide un archivo que ya no existe: se recarga una vez

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isStaleChunkError, reloadOnceForNewVersion, watchForAppUpdates } from '@/utils/appUpdates';
+import {
+  isStaleChunkError,
+  reloadOnceForNewVersion,
+  startAppUpdates,
+  watchForAppUpdates,
+} from '@/utils/appUpdates';
 
 function memoryStorage() {
   const data = new Map();
@@ -40,5 +45,32 @@ describe('versión nueva de la app', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange'));
     expect(registration.update).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('arranque de las actualizaciones', () => {
+  it('registra el service worker y vigila versiones nuevas', () => {
+    vi.useFakeTimers();
+    const registration = { update: vi.fn(() => Promise.resolve()) };
+    const register = vi.fn((options) => options.onRegisteredSW('/sw.js', registration));
+    startAppUpdates(register);
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ immediate: true }));
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    expect(registration.update).toHaveBeenCalled();
+  });
+
+  it('si no puede descargar una parte de la app, recarga para tomar la versión nueva', () => {
+    const reload = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ reload });
+    window.sessionStorage.clear();
+    startAppUpdates(() => {});
+    const event = new Event('vite:preloadError', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin service worker (navegador sin soporte) no falla', () => {
+    expect(() => watchForAppUpdates(undefined)).not.toThrow();
   });
 });

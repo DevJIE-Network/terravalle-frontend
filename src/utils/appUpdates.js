@@ -46,3 +46,17 @@ export function setupAppUpdates() {
     reloadOnceForNewVersion();
   });
 }
+
+/**
+ * Arranca todo: la recarga por archivos viejos y el registro del service worker.
+ * @param {(options: object) => unknown} register `registerSW` de `virtual:pwa-register`.
+ */
+export function startAppUpdates(register) {
+  setupAppUpdates();
+  register({
+    immediate: true,
+    onRegisteredSW(_url, registration) {
+      watchForAppUpdates(registration);
+    },
+  });
+}

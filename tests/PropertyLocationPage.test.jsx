@@ -150,6 +150,47 @@ describe('HU-023 · Ubicación y entorno de la propiedad', () => {
     vi.unstubAllGlobals();
   });
 
+  it('el paso de dirección revisa sus campos antes de avanzar', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await ready();
+
+    await user.clear(screen.getByLabelText('Código postal'));
+    await user.type(screen.getByLabelText('Código postal'), 'CP42a8');
+    expect(screen.getByLabelText('Código postal')).toHaveValue('428');
+    await user.click(screen.getByRole('button', { name: 'Siguiente: Punto en el mapa' }));
+
+    expect(
+      await screen.findByText('El código postal debe tener exactamente 5 dígitos.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Paso 1 de 3 · Dirección')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Latitud')).not.toBeInTheDocument();
+  });
+
+  it('después de guardar se puede ir a los lugares cercanos y volver al mapa', async () => {
+    const user = userEvent.setup();
+    api.savePropertyLocation.mockResolvedValue({
+      message: 'Ubicación guardada correctamente.',
+      location: { ...LOCATION, street: 'Av. Juárez 99' },
+    });
+    renderPage();
+    await ready();
+    await user.clear(streetInput());
+    await user.type(streetInput(), 'Av. Juárez 99');
+    await toPoint(user);
+    await user.click(saveButton());
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Agregar lugares cercanos (opcional)' }),
+    );
+    expect(screen.getByText('Paso 3 de 3 · Lugares cercanos')).toBeInTheDocument();
+    expect(await screen.findByText('Hospital General')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Atrás: Punto en el mapa' }));
+    expect(screen.getByText('Paso 2 de 3 · Punto en el mapa')).toBeInTheDocument();
+    expect(latitudeInput()).toHaveValue('20.0346');
+  });
+
   it('arma la ruta de la sección', () => {
     expect(buildPropertyLocationPath(7)).toBe('/mis-propiedades/7/ubicacion');
   });

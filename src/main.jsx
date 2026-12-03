@@ -6,15 +6,9 @@ import '@fontsource-variable/fraunces/wght-italic.css';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.jsx';
-import { setupAppUpdates, watchForAppUpdates } from './utils/appUpdates';
+import { startAppUpdates } from './utils/appUpdates';
 
-setupAppUpdates();
-registerSW({
-  immediate: true,
-  onRegisteredSW(_url, registration) {
-    watchForAppUpdates(registration);
-  },
-});
+startAppUpdates(registerSW);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
