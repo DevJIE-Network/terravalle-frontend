@@ -109,12 +109,13 @@ export default function CatalogPage() {
     setLoadAttempt((attempt) => attempt + 1);
   }
   // Si la carga falló por falta de conexión, se reintenta sola al recuperarla.
-  useEffect(() => {
-    if (status !== 'error' && status !== 'moreError') return undefined;
-    const reload = () => retry();
-    window.addEventListener('online', reload);
-    return () => window.removeEventListener('online', reload);
-  });
+  // Se compara con el estado anterior durante el render (no con un listener que
+  // se registra después de pintar), así no se pierde un cambio que llegue antes.
+  const [previousOnline, setPreviousOnline] = useState(online);
+  if (online !== previousOnline) {
+    setPreviousOnline(online);
+    if (online && (status === 'error' || status === 'moreError')) retry();
+  }
 
   function applyFilters(filters) {
     setSearchParams(toSearchParams(filters));

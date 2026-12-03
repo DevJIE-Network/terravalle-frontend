@@ -3,7 +3,7 @@ import {
   loadLeaflet,
   PROPERTY_ZOOM,
   propertyPinIcon,
-  TILE_ATTRIBUTION,
+  TILE_OPTIONS,
   TILE_URL,
 } from '@/utils/mapConfig';
 import RecenterButton from './RecenterButton';
@@ -33,7 +33,7 @@ export default function PropertyMap({ latitude, longitude, title }) {
           zoom: PROPERTY_ZOOM,
           scrollWheelZoom: false,
         });
-        const tiles = L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION });
+        const tiles = L.tileLayer(TILE_URL, TILE_OPTIONS);
         let failedTiles = 0;
         tiles.on('tileerror', () => {
           failedTiles += 1;
