@@ -32,7 +32,7 @@ function CheckIcon() {
  */
 export default function AuthShell({ title, description, children }) {
   return (
-    <section className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-stone-200 bg-white shadow-xl shadow-stone-900/5 lg:grid-cols-[1fr_1.05fr]">
+    <section className="mx-auto grid w-full grid-cols-1 max-w-5xl overflow-hidden rounded-[2rem] border border-stone-200 bg-white shadow-xl shadow-stone-900/5 lg:grid-cols-[1fr_1.05fr]">
       <div className="bg-primary-700 text-brand-sand relative hidden flex-col justify-between overflow-hidden p-10 lg:flex">
         <Isotype
           tone="light"

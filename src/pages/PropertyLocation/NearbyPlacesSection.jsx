@@ -7,6 +7,7 @@ import {
 } from '@/api';
 import { Alert, Button, Card, ConfirmDialog, Input } from '@/components/ui';
 import { cn } from '@/utils/helpers';
+import { digitsOnly } from '@/utils/inputFilters';
 import {
   formatApproxDistance,
   sortNearbyPlaces,
@@ -102,7 +103,10 @@ export default function NearbyPlacesSection({ propertyId }) {
   }, []);
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // La distancia es un número entero de metros: no se pueden teclear otros caracteres.
+    const value =
+      name === 'approximateDistanceM' ? digitsOnly(event.target.value, 6) : event.target.value;
     setForm((current) => ({ ...current, [name]: value }));
     setFormErrors((current) => ({ ...current, [name]: '' }));
     setCreateError('');
@@ -242,14 +246,18 @@ function PlacesList({ status, error, places, onRetry, onDelete, disabled }) {
   return (
     <ul aria-label="Puntos cercanos registrados" className="flex flex-col divide-y divide-stone-100">
       {places.map((place) => (
-        <li key={place.id} className="flex items-center gap-3 py-2.5 text-sm">
-          <span className="bg-primary-50 text-primary-800 rounded-md px-2 py-0.5 text-xs font-semibold">
-            {place.category?.name ?? 'Sin categoría'}
-          </span>
-          <span className="text-ink min-w-0 flex-1 truncate font-medium">{place.name}</span>
-          <span className="text-ink-muted shrink-0 text-xs">
-            {formatApproxDistance(place.approximateDistanceM) ?? 'Distancia sin registrar'}
-          </span>
+        <li key={place.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm">
+          <div className="min-w-0 flex-1 basis-48">
+            <p className="text-ink font-medium break-words">{place.name}</p>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="bg-primary-50 text-primary-800 rounded-md px-2 py-0.5 text-xs font-semibold">
+                {place.category?.name ?? 'Sin categoría'}
+              </span>
+              <span className="text-ink-muted text-xs">
+                {formatApproxDistance(place.approximateDistanceM) ?? 'Distancia sin registrar'}
+              </span>
+            </p>
+          </div>
           <Button
             variant="secondary"
             size="sm"
@@ -320,7 +328,7 @@ function AddPlaceForm({
       )}
 
       {categoriesStatus === 'ready' && categories.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <CategorySelect
             id="nearbyCategoryId"
             value={form.categoryId}

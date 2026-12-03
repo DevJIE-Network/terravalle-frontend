@@ -79,6 +79,62 @@ beforeEach(() => {
 });
 
 describe('HU-023 · Ubicación y entorno de la propiedad', () => {
+  it('pegar «lat, lng» como lo copia Google Maps llena los dos campos', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await ready();
+
+    await user.clear(latitudeInput());
+    await user.click(latitudeInput());
+    await user.paste('20.6534, -105.2253');
+
+    expect(latitudeInput()).toHaveValue('20.6534');
+    expect(screen.getByLabelText('Longitud')).toHaveValue('-105.2253');
+  });
+
+  it('las coordenadas usan teclado completo (en iPhone el numérico no tiene «-»)', async () => {
+    renderPage();
+    await ready();
+    expect(latitudeInput()).toHaveAttribute('inputmode', 'text');
+    expect(screen.getByLabelText('Longitud')).toHaveAttribute('inputmode', 'text');
+  });
+
+  it('«Usar mi ubicación actual» llena las coordenadas con la del dispositivo', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      geolocation: {
+        getCurrentPosition: (ok) =>
+          ok({ coords: { latitude: 20.6534123, longitude: -105.2253456, accuracy: 8 } }),
+      },
+    });
+    renderPage();
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: 'Usar mi ubicación actual' }));
+
+    expect(latitudeInput()).toHaveValue('20.653412');
+    expect(screen.getByLabelText('Longitud')).toHaveValue('-105.225346');
+    expect(screen.getByText(/precisión aproximada de 8 m/)).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('si no da permiso de ubicación, explica cómo activarlo sin bloquear la pantalla', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      geolocation: { getCurrentPosition: (_ok, fail) => fail({ code: 1 }) },
+    });
+    renderPage();
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: 'Usar mi ubicación actual' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No diste permiso/);
+    expect(latitudeInput()).toHaveValue('20.0346');
+    vi.unstubAllGlobals();
+  });
+
   it('arma la ruta de la sección', () => {
     expect(buildPropertyLocationPath(7)).toBe('/mis-propiedades/7/ubicacion');
   });

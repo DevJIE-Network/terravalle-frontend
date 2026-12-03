@@ -33,7 +33,7 @@ function PriceCard({ property, notes }) {
           aria-label="Estimación orientativa con IA"
           className="border-sage-300 bg-sage-50 rounded-2xl border border-dashed p-4"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sage-900 text-sm font-semibold">Estimación con IA</p>
             <span className="bg-sage-200 text-sage-900 rounded-full px-2.5 py-0.5 text-xs font-semibold">
               Orientativa
@@ -92,7 +92,7 @@ export default function PropertyDetailView({ property, notes, online, backLink, 
         <KeyFacts property={property} />
       </header>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">
           <PropertyGallery photos={photos} title={property.title} />
 

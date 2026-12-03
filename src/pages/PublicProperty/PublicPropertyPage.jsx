@@ -19,7 +19,7 @@ function DetailSkeleton() {
   return (
     <div role="status" aria-label="Cargando la propiedad" className="animate-pulse">
       <div className="bg-surface-muted mb-6 h-8 w-2/3 rounded-xl" />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="bg-surface-muted aspect-[16/9] rounded-3xl" />
         <div className="bg-surface-muted h-72 rounded-3xl" />
       </div>

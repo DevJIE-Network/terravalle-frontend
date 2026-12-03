@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import { useOnlineStatus } from '@/hooks';
 import RecenterButton from '@/components/property/RecenterButton';
@@ -10,6 +11,7 @@ import {
   TILE_OPTIONS,
   TILE_URL,
 } from '@/utils/mapConfig';
+import { getCurrentPosition } from '@/utils/geolocation';
 import { parseMapPoint } from '@/utils/propertyLocation';
 
 /**
@@ -29,6 +31,8 @@ export default function LocationMapPanel({ location, point, onPick, disabled = f
   const online = useOnlineStatus();
   const [mapError, setMapError] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [gpsMessage, setGpsMessage] = useState(null);
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
@@ -127,6 +131,24 @@ export default function LocationMapPanel({ location, point, onPick, disabled = f
 
   const showMap = online && !mapError;
 
+  async function handleUseMyLocation() {
+    setLocating(true);
+    setGpsMessage(null);
+    try {
+      const position = await getCurrentPosition();
+      onPickRef.current?.(position.latitude, position.longitude);
+      mapRef.current?.setView([position.latitude, position.longitude], PROPERTY_ZOOM);
+      setGpsMessage({
+        tone: 'ok',
+        text: `Listo: se tomó tu ubicación (precisión aproximada de ${position.accuracy} m). Ajusta el marcador si hace falta y guarda.`,
+      });
+    } catch (error) {
+      setGpsMessage({ tone: 'error', text: error.message });
+    } finally {
+      setLocating(false);
+    }
+  }
+
   return (
     <Card title="Mapa">
       {showMap ? (
@@ -166,6 +188,31 @@ export default function LocationMapPanel({ location, point, onPick, disabled = f
           coordenadas se llenan solas; recuerda guardar. «Reubicar» regresa el mapa al punto.
         </p>
       )}
+
+      <div className="mt-4 flex flex-col gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={handleUseMyLocation}
+          disabled={disabled || locating}
+        >
+          {locating ? 'Obteniendo tu ubicación...' : 'Usar mi ubicación actual'}
+        </Button>
+        <p className="text-ink-muted text-xs">
+          Úsalo si estás en la propiedad. Tu navegador te pedirá permiso; solo se usa para llenar
+          las coordenadas.
+        </p>
+        {gpsMessage && (
+          <p
+            role={gpsMessage.tone === 'error' ? 'alert' : 'status'}
+            className={
+              gpsMessage.tone === 'error' ? 'text-sm text-red-600' : 'text-primary-800 text-sm'
+            }
+          >
+            {gpsMessage.text}
+          </p>
+        )}
+      </div>
 
       {registeredPlace && <p className="text-ink-muted mt-3 text-sm">{registeredPlace}</p>}
 

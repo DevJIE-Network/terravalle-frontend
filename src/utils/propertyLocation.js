@@ -1,3 +1,11 @@
+import {
+  addressTextError,
+  freeNameError,
+  houseNumberError,
+  placeNameError,
+  postalCodeError,
+} from '@/utils/textRules';
+
 /**
  * Lógica pura de la sección "Ubicación y entorno" (HU-023).
  * Vive aparte de la página para probarla sin renderizar nada.
@@ -40,7 +48,7 @@ export const LOCATION_TEXT_MAX = {
   neighborhood: 120,
   municipality: 120,
   state: 120,
-  postalCode: 10,
+  postalCode: 5,
   country: 80,
   formattedAddress: 500,
 };
@@ -116,6 +124,30 @@ function parseCoordinates(form) {
  */
 export function validateLocationForm(form) {
   const errors = {};
+
+  // Reglas de cada campo de texto (las mismas que la API).
+  const textErrors = {
+    street: addressTextError('La calle', form.street, LOCATION_TEXT_MAX.street),
+    exteriorNumber: houseNumberError('El número exterior', form.exteriorNumber, {
+      requireDigit: true,
+    }),
+    interiorNumber: houseNumberError('El número interior', form.interiorNumber, {
+      requireDigit: false,
+    }),
+    neighborhood: addressTextError('La colonia', form.neighborhood, LOCATION_TEXT_MAX.neighborhood),
+    municipality: placeNameError('El municipio', form.municipality, LOCATION_TEXT_MAX.municipality),
+    state: placeNameError('El estado', form.state, LOCATION_TEXT_MAX.state),
+    postalCode: postalCodeError(form.postalCode),
+    country: placeNameError('El país', form.country, LOCATION_TEXT_MAX.country),
+    formattedAddress: freeNameError('La dirección completa', form.formattedAddress, {
+      min: 1,
+      max: LOCATION_TEXT_MAX.formattedAddress,
+      required: false,
+    }),
+  };
+  for (const [field, message] of Object.entries(textErrors)) {
+    if (message) errors[field] = message;
+  }
   const parsed = parseCoordinates(form);
   const latitudeRaw = String(form.latitude ?? '').trim();
   const longitudeRaw = String(form.longitude ?? '').trim();
@@ -151,7 +183,7 @@ export function validateLocationForm(form) {
   const hasFormattedAddress = Boolean((form.formattedAddress ?? '').trim());
 
   if (!hasFullCoordinates && !hasStructuredAddress && !hasFormattedAddress) {
-    errors.formattedAddress = INSUFFICIENT_LOCATION_MESSAGE;
+    errors.formattedAddress = errors.formattedAddress ?? INSUFFICIENT_LOCATION_MESSAGE;
   }
 
   return errors;
@@ -204,14 +236,8 @@ export function validateNearbyPlaceForm(form) {
     errors.categoryId = 'Selecciona una categoría.';
   }
 
-  if (name.length < 2) {
-    errors.name =
-      name.length === 0
-        ? 'El nombre es obligatorio.'
-        : 'El nombre no puede ser tan corto.';
-  } else if (name.length > 150) {
-    errors.name = 'El nombre no puede superar los 150 caracteres.';
-  }
+  const nameError = freeNameError('El nombre', name, { max: 150 });
+  if (nameError) errors.name = nameError;
 
   const rawDistance = (form.approximateDistanceM ?? '').trim();
   if (rawDistance !== '' && !Number.isInteger(Number(rawDistance))) {
