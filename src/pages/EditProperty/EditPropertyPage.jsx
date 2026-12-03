@@ -25,6 +25,7 @@ import { formatPricePreview } from '@/utils/propertyRules';
 import StatusBadge from '@/pages/MyProperties/StatusBadge';
 import PublishSteps from '@/components/property/PublishSteps';
 import StepSaved from '@/components/property/StepSaved';
+import { priceChars } from '@/utils/inputFilters';
 
 const EDITABLE_FIELDS = ['title', 'propertyTypeId', 'description', 'publicationPrice'];
 
@@ -158,7 +159,10 @@ export default function EditPropertyPage() {
   }
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // El precio solo acepta números, comas, punto y $ mientras se escribe.
+    const value =
+      name === 'publicationPrice' ? priceChars(event.target.value) : event.target.value;
     setForm((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: '' }));
     setSuccessMessage('');

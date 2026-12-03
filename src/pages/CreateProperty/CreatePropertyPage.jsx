@@ -16,6 +16,7 @@ import {
   propertyTypeError,
   titleError,
 } from '@/utils/propertyRules';
+import { priceChars } from '@/utils/inputFilters';
 
 const INITIAL_FORM = {
   title: '',
@@ -192,7 +193,10 @@ export default function CreatePropertyPage() {
   const isLastStep = step === STEPS.length - 1;
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // El precio solo acepta números, comas, punto y $ mientras se escribe.
+    const value =
+      name === 'publicationPrice' ? priceChars(event.target.value) : event.target.value;
     setForm((previous) => ({ ...previous, [name]: value }));
     setErrors((previous) => ({ ...previous, [name]: '' }));
   }

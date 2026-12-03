@@ -120,7 +120,8 @@ describe('HU-024 · Edición de una propiedad propia', () => {
     expect(
       await screen.findByText('El título debe tener al menos 3 caracteres.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('El precio no puede ser negativo.')).toBeInTheDocument();
+    // El precio no deja escribir el signo «-».
+    expect(field('Precio de publicación (MXN)')).toHaveValue('5');
     expect(field('Título de la publicación')).toHaveAttribute('aria-invalid', 'true');
     expect(api.updateProperty).not.toHaveBeenCalled();
   });

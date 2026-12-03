@@ -4,6 +4,8 @@ import { Alert, Button, Card, ErrorState, Input, Loader, PageHeader } from '@/co
 import { useAuth } from '@/hooks/useAuth';
 import { UNSAVED_CHANGES_MESSAGE, useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { cn, isValidEmail } from '@/utils/helpers';
+import { personNameChars, phoneChars } from '@/utils/inputFilters';
+import { collapseSpaces, personNameError } from '@/utils/textRules';
 
 const PHONE_PATTERN = /^\+?[0-9][0-9\s-]*[0-9]$/;
 
@@ -51,7 +53,7 @@ function toForm(profile) {
 
 /** Valor tal como se enviaría al backend (sin espacios y correos en minúsculas). */
 function normalize(name, value) {
-  const trimmed = value.trim();
+  const trimmed = name === 'name' ? collapseSpaces(value) : value.trim();
   return name === 'email' || name === 'contactEmail' ? trimmed.toLowerCase() : trimmed;
 }
 
@@ -72,13 +74,8 @@ function validate(form) {
   const phone = form.phone.trim();
   const contactEmail = form.contactEmail.trim();
 
-  if (!name) {
-    errors.name = 'El nombre es obligatorio.';
-  } else if (name.length < 2) {
-    errors.name = 'El nombre debe tener al menos 2 caracteres.';
-  } else if (name.length > 100) {
-    errors.name = 'El nombre no puede superar los 100 caracteres.';
-  }
+  const nameError = personNameError(name);
+  if (nameError) errors.name = nameError;
 
   if (!email) {
     errors.email = 'El correo electrónico es obligatorio.';
@@ -395,7 +392,10 @@ export default function ProfilePage() {
   }
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // Sin números en el nombre y solo dígitos, espacios, guiones y + en el teléfono.
+    const filters = { name: personNameChars, phone: phoneChars };
+    const value = filters[name] ? filters[name](event.target.value) : event.target.value;
     setForm((previous) => ({ ...previous, [name]: value }));
     setErrors((previous) => ({ ...previous, [name]: '' }));
     setGeneralError('');

@@ -7,6 +7,7 @@ import {
 } from '@/api';
 import { Alert, Button, Card, ConfirmDialog, Input } from '@/components/ui';
 import { cn } from '@/utils/helpers';
+import { digitsOnly } from '@/utils/inputFilters';
 import {
   formatApproxDistance,
   sortNearbyPlaces,
@@ -102,7 +103,10 @@ export default function NearbyPlacesSection({ propertyId }) {
   }, []);
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // La distancia es un número entero de metros: no se pueden teclear otros caracteres.
+    const value =
+      name === 'approximateDistanceM' ? digitsOnly(event.target.value, 6) : event.target.value;
     setForm((current) => ({ ...current, [name]: value }));
     setFormErrors((current) => ({ ...current, [name]: '' }));
     setCreateError('');

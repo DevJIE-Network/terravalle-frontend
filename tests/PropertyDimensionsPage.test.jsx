@@ -100,18 +100,22 @@ describe('HU-021 · Formulario de dimensiones', () => {
     renderPage();
     await ready();
 
-    await user.type(field('Superficie del terreno (m²)'), '-5');
+    // Mientras se escribe, las medidas solo aceptan números: «-», letras y símbolos no entran.
+    await user.type(field('Superficie del terreno (m²)'), '-0');
     await user.type(field('Frente (m)'), '0');
     await user.type(field('Fondo (m)'), 'abc');
+    expect(field('Superficie del terreno (m²)')).toHaveValue('0');
+    expect(field('Fondo (m)')).toHaveValue('');
     await user.click(screen.getByLabelText('Sí, tiene construcción'));
-    await user.type(field('Habitaciones'), '-1');
+    await user.type(field('Habitaciones'), '-1.5x');
+    expect(field('Habitaciones')).toHaveValue('15');
+    await user.type(field('Superficie construida (m²)'), '12,5');
+    expect(field('Superficie construida (m²)')).toHaveValue('12.5');
     await user.click(screen.getByRole('button', { name: 'Guardar dimensiones' }));
 
     expect(await screen.findByText('Revisa los campos marcados')).toBeInTheDocument();
     expect(field('Superficie del terreno (m²)')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getAllByText('No se permiten valores negativos.').length).toBeGreaterThan(0);
-    expect(screen.getByText('El valor debe ser mayor que cero.')).toBeInTheDocument();
-    expect(screen.getByText(/Ingresa solo un número/)).toBeInTheDocument();
+    expect(screen.getAllByText('El valor debe ser mayor que cero.').length).toBeGreaterThan(0);
     expect(api.savePropertyDimensions).not.toHaveBeenCalled();
   });
 

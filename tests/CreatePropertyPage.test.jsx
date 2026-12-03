@@ -107,7 +107,8 @@ describe('HU-020 · Registrar propiedad', () => {
     expect(
       screen.getByText('La descripción no puede superar los 3000 caracteres.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('El precio no puede ser negativo.')).toBeInTheDocument();
+    // El precio no deja escribir el signo «-» ni letras.
+    expect(price()).toHaveValue('5');
     expect(screen.getByText('3001/3000')).toBeInTheDocument();
   });
 

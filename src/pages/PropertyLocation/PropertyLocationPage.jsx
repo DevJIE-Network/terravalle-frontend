@@ -16,6 +16,17 @@ import {
   buildPropertyEditPath,
 } from '@/utils/constants';
 import { cn, focusFirstInvalid } from '@/utils/helpers';
+import { coordinateChars, digitsOnly, placeNameChars } from '@/utils/inputFilters';
+
+/** Lo que cada campo deja teclear: sin números en municipio, estado y país; solo dígitos en el C.P. */
+const LOCATION_INPUT_FILTERS = {
+  municipality: placeNameChars,
+  state: placeNameChars,
+  country: placeNameChars,
+  postalCode: (value) => digitsOnly(value, 5),
+  latitude: coordinateChars,
+  longitude: coordinateChars,
+};
 import {
   LOCATION_DISCLAIMER,
   LOCATION_TEXT_MAX,
@@ -129,6 +140,9 @@ function LocationForm({
               id="postalCode"
               name="postalCode"
               label="Código postal"
+              inputMode="numeric"
+              autoComplete="postal-code"
+              placeholder="Ej. 42800"
               value={form.postalCode}
               onChange={onChange}
               error={errors.postalCode}
@@ -308,7 +322,8 @@ export default function PropertyLocationPage() {
       setSaveError('');
       return;
     }
-    setForm((current) => ({ ...current, [name]: value }));
+    const filter = LOCATION_INPUT_FILTERS[name];
+    setForm((current) => ({ ...current, [name]: filter ? filter(value) : value }));
     setErrors((current) => ({ ...current, [name]: '' }));
     setSuccessMessage('');
     setSaveError('');

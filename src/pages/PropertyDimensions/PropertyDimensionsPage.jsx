@@ -5,6 +5,7 @@ import { Alert, Button, Card, ErrorState, Input, Loader, PageHeader } from '@/co
 import { useUnsavedChanges } from '@/hooks';
 import { CONSTRUCTION_CONDITIONS, ROUTES } from '@/utils/constants';
 import { cn, focusFirstInvalid } from '@/utils/helpers';
+import { decimalOnly, digitsOnly } from '@/utils/inputFilters';
 import {
   CONSTRUCTION_FIELDS,
   EMPTY_FORM,
@@ -28,6 +29,10 @@ const FORM_FIELDS = ['hasConstruction', ...LAND_FIELDS, ...CONSTRUCTION_FIELDS];
 /* ------------------------------------------------------------------ */
 
 /** Número capturado como texto: así podemos explicar "abc" o "-5" en vez de que el navegador los calle. */
+/** Campos que solo aceptan enteros o números con decimales mientras se escriben. */
+const INTEGER_FIELDS = new Set(['floors', 'bedrooms', 'bathrooms', 'parkingSpaces', 'age']);
+const DECIMAL_FIELDS = new Set(['landArea', 'frontage', 'depth', 'builtArea']);
+
 function NumberField({
   name,
   label,
@@ -247,7 +252,14 @@ export default function PropertyDimensionsPage() {
   }
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    // Las medidas solo aceptan números: enteros en cantidades y con decimales en superficies.
+    const raw = event.target.value;
+    const value = INTEGER_FIELDS.has(name)
+      ? digitsOnly(raw)
+      : DECIMAL_FIELDS.has(name)
+        ? decimalOnly(raw)
+        : raw;
     setForm((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: '' }));
     setSuccessMessage('');
