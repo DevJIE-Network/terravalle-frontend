@@ -71,7 +71,10 @@ export default function PropertyCard({ property, onAction }) {
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 id={headingId} className="text-ink truncate text-base font-semibold">
+            <h2
+              id={headingId}
+              className="text-ink line-clamp-2 text-base font-semibold break-words"
+            >
               {property.title}
             </h2>
             <p className="text-ink-muted text-sm">

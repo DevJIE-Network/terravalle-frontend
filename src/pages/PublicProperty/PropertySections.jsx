@@ -87,7 +87,7 @@ export function FeaturesSection({ property }) {
 
   return (
     <DetailSection id="ficha-caracteristicas" title="Características">
-      <div className="grid gap-8 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
         {land.length > 0 && <SpecList title="Terreno" rows={land} />}
         {built.length > 0 && <SpecList title="Construcción" rows={built} />}
         {land.length > 0 && !property.hasConstruction && (
@@ -130,19 +130,21 @@ function NearbyPlaceItem({ place }) {
   const category = place.category?.name ?? 'Otros';
   const time = travelTimeLabel(place.approximateDistanceM);
   return (
-    <li className="flex items-center gap-4 py-3">
+    <li className="flex items-start gap-4 py-3">
       <span className="bg-primary-50 text-primary-700 flex size-11 shrink-0 items-center justify-center rounded-2xl">
         <NearbyIcon category={category} className="size-5" />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-ink leading-snug font-medium break-words">{place.name}</p>
-        <p className="text-ink-muted text-xs">{category}</p>
-      </div>
-      <div className="shrink-0 text-right">
-        <p className="font-display text-ink text-sm font-semibold tabular-nums">
-          {formatApproxDistance(place.approximateDistanceM)}
-        </p>
-        {time && <p className="text-ink-muted text-xs">{time}</p>}
+      <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0 basis-36 grow">
+          <p className="text-ink leading-snug font-medium break-words">{place.name}</p>
+          <p className="text-ink-muted text-xs break-words">{category}</p>
+        </div>
+        <div className="shrink-0 text-left sm:text-right">
+          <p className="font-display text-ink text-sm font-semibold tabular-nums">
+            {formatApproxDistance(place.approximateDistanceM)}
+          </p>
+          {time && <p className="text-ink-muted text-xs">{time}</p>}
+        </div>
       </div>
     </li>
   );
@@ -220,7 +222,7 @@ export function LocationSection({ property, distanceNote, showMap = true }) {
                 {travelTimeLabel(closest.approximateDistanceM)}.
               </p>
             )}
-            <div className="grid gap-x-8 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
               {columns.map((column, index) => (
                 <ul
                   key={index}

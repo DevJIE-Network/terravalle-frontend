@@ -57,7 +57,15 @@ describe('HU-017 · Crear cuenta', () => {
 
   it.each([
     [{ Nombre: 'A' }, 'El nombre debe tener al menos 2 caracteres.'],
-    [{ Nombre: 'A'.repeat(121) }, 'El nombre no puede superar los 120 caracteres.'],
+    [{ Nombre: 'A'.repeat(101) }, 'El nombre no puede superar los 100 caracteres.'],
+    [
+      { Contraseña: 'abcdefgh', 'Confirmar contraseña': 'abcdefgh' },
+      'La contraseña debe incluir al menos una letra y un número.',
+    ],
+    [
+      { Contraseña: '12345678', 'Confirmar contraseña': '12345678' },
+      'La contraseña debe incluir al menos una letra y un número.',
+    ],
     [{ 'Correo electrónico': 'ana@correo' }, 'Ingresa un correo electrónico válido.'],
     [
       { Contraseña: 'corta', 'Confirmar contraseña': 'corta' },
@@ -77,6 +85,13 @@ describe('HU-017 · Crear cuenta', () => {
 
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(authService.register).not.toHaveBeenCalled();
+  });
+
+  it('en el nombre no se pueden escribir números ni símbolos', async () => {
+    const user = userEvent.setup();
+    renderRegister();
+    await user.type(field('Nombre'), 'Juan_123 Pérez!');
+    expect(field('Nombre')).toHaveValue('Juan Pérez');
   });
 
   it('limpia el error de un campo al corregirlo', async () => {

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { getOwnPropertyPreview } from '@/api';
 import { Button, ErrorState } from '@/components/ui';
 import { useOnlineStatus } from '@/hooks';
+import ContactReminder from '@/components/property/ContactReminder';
 import StatusBadge from '@/pages/MyProperties/StatusBadge';
 import PropertyDetailView from '@/pages/PublicProperty/PropertyDetailView';
 import { buildPropertyEditPath, ROUTES } from '@/utils/constants';
@@ -107,7 +108,12 @@ export default function PropertyPreviewPage() {
       notes={notes}
       online={online}
       backLink={{ to: ROUTES.MY_PROPERTIES, label: 'Volver a Mis propiedades' }}
-      notice={<PreviewBanner property={property} />}
+      notice={
+        <div className="flex flex-col gap-4">
+          <PreviewBanner property={property} />
+          <ContactReminder />
+        </div>
+      }
       actions={<PreviewActions />}
     />
   );

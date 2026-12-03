@@ -80,10 +80,25 @@ export async function getPropertyContact(propertyId) {
   return data.contact;
 }
 
-export async function createProperty(payload) {
-  const { data } = await client.post('/properties', payload);
+/** El alta puede tardar si el servidor estaba inactivo: se le da más tiempo. */
+const CREATE_TIMEOUT_MS = 30000;
 
-  return data;
+/**
+ * Registra una propiedad. Si la respuesta no llega (tiempo agotado o se cortó la conexión),
+ * se reintenta una vez: la API reconoce el mismo alta reciente y devuelve el borrador ya
+ * creado en lugar de duplicarlo.
+ */
+export async function createProperty(payload) {
+  try {
+    const { data } = await client.post('/properties', payload, { timeout: CREATE_TIMEOUT_MS });
+    return data;
+  } catch (error) {
+    const noResponse = !error.status && ['ECONNABORTED', 'ERR_NETWORK'].includes(error.code);
+    if (!noResponse || (typeof navigator !== 'undefined' && navigator.onLine === false))
+      throw error;
+    const { data } = await client.post('/properties', payload, { timeout: CREATE_TIMEOUT_MS });
+    return data;
+  }
 }
 
 export async function uploadPropertyPhotos(propertyId, photos, onProgress) {

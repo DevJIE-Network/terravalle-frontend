@@ -15,6 +15,7 @@ import {
 } from '@/utils/propertyServices';
 import ServiceIcon from './ServiceIcon';
 import PublishSteps from '@/components/property/PublishSteps';
+import StepSaved from '@/components/property/StepSaved';
 
 /** Errores de carga que no se arreglan reintentando: la propiedad no es del usuario o no existe. */
 const NOT_OWNER_STATUSES = new Set([403, 404]);
@@ -53,10 +54,10 @@ function ServiceOption({ service, checked, onToggle, disabled }) {
       >
         <ServiceIcon name={serviceIconName(service)} />
       </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="font-medium">{service.name}</span>
+      <span className="flex min-w-0 flex-col hyphens-auto">
+        <span className="font-medium break-words">{service.name}</span>
         {service.description && (
-          <span className="text-ink-muted text-xs">{service.description}</span>
+          <span className="text-ink-muted text-xs break-words">{service.description}</span>
         )}
       </span>
     </label>
@@ -216,24 +217,11 @@ export default function PropertyServicesPage() {
       )}
 
       {status === 'ready' && (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6 lg:col-span-2">
             <Alert variant="info" title="Información declarativa">
               {SERVICES_DISCLAIMER}
             </Alert>
-
-            {successMessage && (
-              <Alert variant="success" onClose={() => setSuccessMessage('')}>
-                {successMessage}
-              </Alert>
-            )}
-
-            {saveError && (
-              <Alert variant="error" title="No se pudieron guardar los servicios">
-                <p>{saveError}</p>
-                <p className="mt-1">Tu selección sigue en pantalla; puedes intentarlo de nuevo.</p>
-              </Alert>
-            )}
 
             <Card title="Servicios disponibles">
               {catalog.length === 0 ? (
@@ -248,7 +236,7 @@ export default function PropertyServicesPage() {
                       {selection.size === 1 ? '1 seleccionado' : `${selection.size} seleccionados`}
                     </span>
                   </legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {catalog.map((service) => (
                       <ServiceOption
                         key={service.id}
@@ -263,6 +251,13 @@ export default function PropertyServicesPage() {
               )}
             </Card>
 
+            {saveError && (
+              <Alert variant="error" title="No se pudieron guardar los servicios">
+                <p>{saveError}</p>
+                <p className="mt-1">Tu selección sigue en pantalla; puedes intentarlo de nuevo.</p>
+              </Alert>
+            )}
+
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
               <Button variant="secondary" to={ROUTES.MY_PROPERTIES}>
                 Cancelar
@@ -271,6 +266,10 @@ export default function PropertyServicesPage() {
                 {saveButtonLabel(isSaving, saveError)}
               </Button>
             </div>
+
+            {successMessage && (
+              <StepSaved message={successMessage} current="services" propertyId={id} />
+            )}
           </form>
 
           <aside className="flex flex-col gap-4">
