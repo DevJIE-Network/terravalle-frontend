@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { getMyProperty, getPropertyLocation, savePropertyLocation } from '@/api';
 import {
@@ -14,19 +14,11 @@ import { useUnsavedChanges } from '@/hooks';
 import {
   ROUTES,
   buildPropertyEditPath,
+  buildPropertyEstimationPath,
 } from '@/utils/constants';
 import { cn, focusFirstInvalid } from '@/utils/helpers';
 import { coordinateChars, digitsOnly, placeNameChars } from '@/utils/inputFilters';
 
-/** Lo que cada campo deja teclear: sin números en municipio, estado y país; solo dígitos en el C.P. */
-const LOCATION_INPUT_FILTERS = {
-  municipality: placeNameChars,
-  state: placeNameChars,
-  country: placeNameChars,
-  postalCode: (value) => digitsOnly(value, 5),
-  latitude: coordinateChars,
-  longitude: coordinateChars,
-};
 import {
   LOCATION_DISCLAIMER,
   LOCATION_TEXT_MAX,
@@ -42,129 +34,220 @@ import NearbyPlacesSection from './NearbyPlacesSection';
 import PublishSteps from '@/components/property/PublishSteps';
 import StepSaved from '@/components/property/StepSaved';
 
+/** Lo que cada campo deja teclear: sin números en municipio, estado y país; solo dígitos en el C.P. */
+const LOCATION_INPUT_FILTERS = {
+  municipality: placeNameChars,
+  state: placeNameChars,
+  country: placeNameChars,
+  postalCode: (value) => digitsOnly(value, 5),
+  latitude: coordinateChars,
+  longitude: coordinateChars,
+};
+
+/** La ubicación se captura en tres pasos cortos para no tener un formulario enorme. */
+const LOCATION_STEPS = [
+  { id: 'address', title: 'Dirección' },
+  { id: 'point', title: 'Punto en el mapa' },
+  { id: 'nearby', title: 'Lugares cercanos' },
+];
+const ADDRESS_FIELDS = [
+  'street',
+  'exteriorNumber',
+  'interiorNumber',
+  'neighborhood',
+  'municipality',
+  'state',
+  'postalCode',
+  'country',
+];
+
 /* ------------------------------------------------------------------ */
 /* Formulario de ubicación                                             */
 /* ------------------------------------------------------------------ */
 
-function LocationForm({
+/** Pasos de la ubicación: «Paso N de 3» y una pestaña por paso para ir y volver. */
+function LocationStepTabs({ step, onSelect, disabled }) {
+  return (
+    <div className="mb-6">
+      <p className="text-ink-muted text-sm">
+        Paso {step + 1} de {LOCATION_STEPS.length} · {LOCATION_STEPS[step].title}
+      </p>
+      <ol className="mt-2 grid grid-cols-3 gap-2" aria-label="Pasos de la ubicación">
+        {LOCATION_STEPS.map((item, index) => (
+          <li key={item.id} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => onSelect(index)}
+              disabled={disabled}
+              aria-current={index === step ? 'step' : undefined}
+              className="group w-full text-left disabled:cursor-not-allowed"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'block h-1.5 rounded-full transition-colors',
+                  index <= step ? 'bg-primary-600' : 'bg-stone-200 group-hover:bg-stone-300',
+                )}
+              />
+              <span
+                className={cn(
+                  'mt-2 text-sm break-words',
+                  'sr-only sm:not-sr-only sm:block',
+                  index === step ? 'text-ink font-semibold' : 'text-ink-muted',
+                )}
+              >
+                {item.title}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** Paso 1: dirección y localidad. */
+function AddressStep({ form, errors, onChange, disabled, propertyId, onNext }) {
+  return (
+    <Card title="Dirección de la propiedad">
+      <p className="text-ink-muted mb-4 text-sm">{LOCATION_DISCLAIMER}</p>
+
+      <fieldset className="flex flex-col gap-4" disabled={disabled}>
+        <legend className="sr-only">Dirección</legend>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+          <Input
+            id="street"
+            name="street"
+            label="Calle"
+            autoComplete="address-line1"
+            value={form.street}
+            onChange={onChange}
+            error={errors.street}
+            disabled={disabled}
+            maxLength={LOCATION_TEXT_MAX.street}
+          />
+          <Input
+            id="exteriorNumber"
+            name="exteriorNumber"
+            label="No. ext."
+            placeholder="Ej. 245 o S/N"
+            value={form.exteriorNumber}
+            onChange={onChange}
+            error={errors.exteriorNumber}
+            disabled={disabled}
+            maxLength={LOCATION_TEXT_MAX.exteriorNumber}
+          />
+          <Input
+            id="interiorNumber"
+            name="interiorNumber"
+            label="No. int. (opcional)"
+            value={form.interiorNumber}
+            onChange={onChange}
+            error={errors.interiorNumber}
+            disabled={disabled}
+            maxLength={LOCATION_TEXT_MAX.interiorNumber}
+          />
+        </div>
+
+        <Input
+          id="neighborhood"
+          name="neighborhood"
+          label="Colonia o barrio"
+          value={form.neighborhood}
+          onChange={onChange}
+          error={errors.neighborhood}
+          disabled={disabled}
+          maxLength={LOCATION_TEXT_MAX.neighborhood}
+        />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input
+            id="municipality"
+            name="municipality"
+            label="Municipio o localidad"
+            value={form.municipality}
+            onChange={onChange}
+            error={errors.municipality}
+            disabled={disabled}
+            maxLength={LOCATION_TEXT_MAX.municipality}
+          />
+          <Input
+            id="state"
+            name="state"
+            label="Estado"
+            value={form.state}
+            onChange={onChange}
+            error={errors.state}
+            disabled={disabled}
+            maxLength={LOCATION_TEXT_MAX.state}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input
+            id="postalCode"
+            name="postalCode"
+            label="Código postal"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            placeholder="Ej. 42800"
+            value={form.postalCode}
+            onChange={onChange}
+            error={errors.postalCode}
+            disabled={disabled}
+            maxLength={LOCATION_TEXT_MAX.postalCode}
+          />
+          <Input
+            id="country"
+            name="country"
+            label="País"
+            value={form.country}
+            onChange={onChange}
+            error={errors.country}
+            hint="Déjalo vacío para usar México."
+            disabled={disabled}
+            maxLength={LOCATION_TEXT_MAX.country}
+          />
+        </div>
+      </fieldset>
+
+      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <Button variant="secondary" to={buildPropertyEditPath(propertyId)} disabled={disabled}>
+          Cancelar
+        </Button>
+        <Button type="button" onClick={onNext} disabled={disabled}>
+          Siguiente: Punto en el mapa
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+/** Paso 2: el punto exacto (mapa, GPS o coordenadas) y la referencia; aquí se guarda. */
+function PointStep({
   form,
   errors,
-  propertyId,
+  onChange,
   isSaving,
   saveFailed,
-  onChange,
-  onSubmit,
+  location,
+  onPick,
+  onBack,
   children,
 }) {
   const disabled = isSaving;
-
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
-      <Card title="Ubicación de la propiedad">
-        <p className="text-ink-muted mb-4 text-sm">{LOCATION_DISCLAIMER}</p>
+    <div className="flex flex-col gap-6">
+      <LocationMapPanel
+        location={location}
+        point={{ latitude: form.latitude, longitude: form.longitude }}
+        onPick={onPick}
+        disabled={disabled}
+      />
 
+      <Card title="Coordenadas y referencia">
         <fieldset className="flex flex-col gap-4" disabled={disabled}>
-          <legend className="text-ink mb-2 text-sm font-semibold">Dirección</legend>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Input
-              id="street"
-              name="street"
-              label="Calle"
-              value={form.street}
-              onChange={onChange}
-              error={errors.street}
-              disabled={disabled}
-              maxLength={LOCATION_TEXT_MAX.street}
-            />
-            <Input
-              id="exteriorNumber"
-              name="exteriorNumber"
-              label="No. ext."
-              value={form.exteriorNumber}
-              onChange={onChange}
-              error={errors.exteriorNumber}
-              disabled={disabled}
-              maxLength={LOCATION_TEXT_MAX.exteriorNumber}
-            />
-            <Input
-              id="interiorNumber"
-              name="interiorNumber"
-              label="No. int. (opcional)"
-              value={form.interiorNumber}
-              onChange={onChange}
-              error={errors.interiorNumber}
-              disabled={disabled}
-              maxLength={LOCATION_TEXT_MAX.interiorNumber}
-            />
-          </div>
-
-          <Input
-            id="neighborhood"
-            name="neighborhood"
-            label="Colonia o barrio"
-            value={form.neighborhood}
-            onChange={onChange}
-            error={errors.neighborhood}
-            disabled={disabled}
-            maxLength={LOCATION_TEXT_MAX.neighborhood}
-          />
-        </fieldset>
-
-        <fieldset className="mt-6 flex flex-col gap-4" disabled={disabled}>
-          <legend className="text-ink mb-2 text-sm font-semibold">Localidad</legend>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              id="municipality"
-              name="municipality"
-              label="Municipio o localidad"
-              value={form.municipality}
-              onChange={onChange}
-              error={errors.municipality}
-              disabled={disabled}
-              maxLength={LOCATION_TEXT_MAX.municipality}
-            />
-            <Input
-              id="state"
-              name="state"
-              label="Estado"
-              value={form.state}
-              onChange={onChange}
-              error={errors.state}
-              disabled={disabled}
-              maxLength={LOCATION_TEXT_MAX.state}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              id="postalCode"
-              name="postalCode"
-              label="Código postal"
-              inputMode="numeric"
-              autoComplete="postal-code"
-              placeholder="Ej. 42800"
-              value={form.postalCode}
-              onChange={onChange}
-              error={errors.postalCode}
-              disabled={disabled}
-              maxLength={LOCATION_TEXT_MAX.postalCode}
-            />
-            <Input
-              id="country"
-              name="country"
-              label="País"
-              value={form.country}
-              onChange={onChange}
-              error={errors.country}
-              hint="Déjalo vacío para usar México."
-              disabled={disabled}
-              maxLength={LOCATION_TEXT_MAX.country}
-            />
-          </div>
-        </fieldset>
-
-        <fieldset className="mt-6 flex flex-col gap-4" disabled={disabled}>
-          <legend className="text-ink mb-2 text-sm font-semibold">Coordenadas</legend>
+          <legend className="sr-only">Coordenadas</legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               id="latitude"
@@ -192,7 +275,7 @@ function LocationForm({
               value={form.longitude}
               onChange={onChange}
               error={errors.longitude}
-              hint="Opcional. Si las escribes, van juntas. En México la longitud es negativa (lleva «-»)."
+              hint="Se llenan solas al tocar el mapa o al usar tu ubicación. En México la longitud lleva «-»."
               disabled={disabled}
             />
           </div>
@@ -205,7 +288,7 @@ function LocationForm({
           <textarea
             id="formattedAddress"
             name="formattedAddress"
-            rows={3}
+            rows={2}
             value={form.formattedAddress}
             onChange={onChange}
             disabled={disabled}
@@ -226,14 +309,14 @@ function LocationForm({
             </p>
           ) : (
             <p className="text-ink-muted text-xs">
-              Opcional. Alternativa a municipio y estado, o a las coordenadas.
+              Opcional. Por ejemplo: «A una cuadra del jardín principal».
             </p>
           )}
         </div>
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
-          <Button variant="secondary" to={buildPropertyEditPath(propertyId)} disabled={disabled}>
-            Cancelar
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button type="button" variant="secondary" onClick={onBack} disabled={disabled}>
+            Atrás: Dirección
           </Button>
           <Button type="submit" loading={isSaving}>
             {saveButtonLabel(isSaving, saveFailed)}
@@ -242,7 +325,7 @@ function LocationForm({
 
         {children && <div className="mt-6 flex flex-col gap-4">{children}</div>}
       </Card>
-    </form>
+    </div>
   );
 }
 
@@ -276,6 +359,8 @@ export default function PropertyLocationPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [step, setStep] = useState(0);
+  const formRef = useRef(null);
 
   const isDirty = locationFormHasChanges(form, baseline);
   useUnsavedChanges(isDirty && !isSaving);
@@ -341,10 +426,31 @@ export default function PropertyLocationPage() {
     setSaveError('');
   }
 
+  function goToStep(next) {
+    setStep(next);
+    setSuccessMessage('');
+    setSaveError('');
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+  }
+
+  /** «Siguiente» del paso 1: revisa solo los campos de la dirección. */
+  function handleAddressNext() {
+    const found = validateLocationForm(form);
+    const addressErrors = Object.fromEntries(
+      Object.entries(found).filter(([field]) => ADDRESS_FIELDS.includes(field)),
+    );
+    setErrors(addressErrors);
+    if (Object.keys(addressErrors).length > 0) {
+      focusFirstInvalid(formRef.current);
+      return;
+    }
+    goToStep(1);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (isSaving) return;
-    const formElement = event.currentTarget;
+    const formElement = formRef.current ?? event.currentTarget;
 
     setSaveError('');
     setSuccessMessage('');
@@ -352,6 +458,8 @@ export default function PropertyLocationPage() {
     const found = validateLocationForm(form);
     setErrors(found);
     if (Object.keys(found).length > 0) {
+      // Si el problema está en la dirección, se regresa a ese paso para corregirlo.
+      if (Object.keys(found).some((field) => ADDRESS_FIELDS.includes(field))) setStep(0);
       focusFirstInvalid(formElement);
       return;
     }
@@ -385,6 +493,7 @@ export default function PropertyLocationPage() {
           if (item.field in EMPTY_LOCATION_FORM) backendErrors[item.field] = item.message;
         }
         setErrors((current) => ({ ...current, ...backendErrors }));
+        if (Object.keys(backendErrors).some((field) => ADDRESS_FIELDS.includes(field))) setStep(0);
         focusFirstInvalid(formElement);
       }
       setSaveError(error.details?.message ?? error.message);
@@ -424,40 +533,68 @@ export default function PropertyLocationPage() {
       )}
 
       {view === 'ready' && (
-        <div className="flex flex-col gap-6">
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-            <LocationForm
-              propertyId={id}
-              form={form}
-              errors={errors}
-              isSaving={isSaving}
-              saveFailed={Boolean(saveError)}
-              onChange={handleChange}
-              onSubmit={handleSubmit}
-            >
-              {saveError && (
-                <Alert variant="error" title="No se pudo guardar la ubicación">
-                  <p>{saveError}</p>
-                  <p className="mt-1">
-                    Lo que escribiste sigue en pantalla; puedes corregirlo e intentarlo de nuevo.
-                  </p>
-                </Alert>
-              )}
-              {successMessage && location && (
-                <StepSaved message={successMessage} current="location" propertyId={id} />
-              )}
-              {successMessage && !location && <Alert variant="info">{successMessage}</Alert>}
-            </LocationForm>
+        <div className="flex flex-col">
+          <LocationStepTabs step={step} onSelect={goToStep} disabled={isSaving} />
 
-            <LocationMapPanel
-              location={location}
-              point={{ latitude: form.latitude, longitude: form.longitude }}
-              onPick={handlePick}
-              disabled={isSaving}
-            />
-          </div>
+          {saveError && step < 2 && (
+            <div className="mb-6">
+              <Alert variant="error" title="No se pudo guardar la ubicación">
+                <p>{saveError}</p>
+                <p className="mt-1">
+                  Lo que escribiste sigue en pantalla; puedes corregirlo e intentarlo de nuevo.
+                </p>
+              </Alert>
+            </div>
+          )}
 
-          <NearbyPlacesSection propertyId={id} />
+          {step < 2 && (
+            <form ref={formRef} onSubmit={handleSubmit} noValidate>
+              {step === 0 && (
+                <AddressStep
+                  form={form}
+                  errors={errors}
+                  onChange={handleChange}
+                  disabled={isSaving}
+                  propertyId={id}
+                  onNext={handleAddressNext}
+                />
+              )}
+              {step === 1 && (
+                <PointStep
+                  form={form}
+                  errors={errors}
+                  onChange={handleChange}
+                  isSaving={isSaving}
+                  saveFailed={Boolean(saveError)}
+                  location={location}
+                  onPick={handlePick}
+                  onBack={() => goToStep(0)}
+                >
+                  {successMessage && location && (
+                    <>
+                      <StepSaved message={successMessage} current="location" propertyId={id} />
+                      <Button type="button" variant="ghost" onClick={() => goToStep(2)}>
+                        Agregar lugares cercanos (opcional)
+                      </Button>
+                    </>
+                  )}
+                  {successMessage && !location && <Alert variant="info">{successMessage}</Alert>}
+                </PointStep>
+              )}
+            </form>
+          )}
+
+          {step === 2 && (
+            <div className="flex flex-col gap-6">
+              <NearbyPlacesSection propertyId={id} />
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <Button type="button" variant="secondary" onClick={() => goToStep(1)}>
+                  Atrás: Punto en el mapa
+                </Button>
+                <Button to={buildPropertyEstimationPath(id)}>Continuar: Precio</Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>
