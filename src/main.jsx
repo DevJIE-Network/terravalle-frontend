@@ -4,7 +4,11 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/fraunces/wght-italic.css';
 import './index.css';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App.jsx';
+import { startAppUpdates } from './utils/appUpdates';
+
+startAppUpdates(registerSW);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
